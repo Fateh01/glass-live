@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live glass text, prototype</title>
+<style>
+  @font-face { font-family: "Page Serif"; src: url("fonts/cormorant-garamond-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+  @font-face { font-family: "Page Serif"; src: url("fonts/cormorant-garamond-400-italic.woff2") format("woff2"); font-style: italic; font-weight: 400; font-display: swap; }
+  :root { color-scheme: dark; --ink: #f4eef0; --soft: #b9aeb3; --pink: #f3b6c8; }
+  html, body { margin: 0; background: #050405; color: var(--ink); }
+  body { font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+
+  /* ── What sits behind the glass ─────────────────────────────────────
+     A fixed photograph and a long page of text that scrolls over it.
+     Everything here is ordinary HTML. The glass never reads any of it from
+     JavaScript: the browser hands whatever it drew to the filter. */
+  .scene { position: fixed; inset: 0; z-index: 0; background: #050405 url("blossom.jpg") 62% 55% / cover no-repeat; }
+  .scene::after { content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(5,4,5,0.35) 0%, rgba(5,4,5,0) 30%, rgba(5,4,5,0) 70%, rgba(5,4,5,0.6) 100%); }
+
+  .nav { position: fixed; top: 0; left: 0; right: 0; z-index: 8; display: flex; align-items: center;
+    background: linear-gradient(180deg, rgba(5,4,5,0.92) 0%, rgba(5,4,5,0.6) 60%, rgba(5,4,5,0) 100%); padding-bottom: 34px !important;
+    justify-content: space-between; padding: 22px clamp(20px, 4vw, 56px); font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; }
+  .nav .brand { font: italic 400 24px/1 "Page Serif", Georgia, serif; letter-spacing: 0.02em; text-transform: none; }
+  .nav .links { display: flex; gap: clamp(14px, 2.4vw, 34px); color: var(--soft); }
+  .nav .links span:last-child { color: var(--ink); border: 1px solid rgba(244,238,240,0.35); border-radius: 999px; padding: 7px 14px; }
+
+  .page { position: relative; z-index: 1; padding: 0 clamp(20px, 6vw, 96px); }
+  .hero-space { height: 92vh; display: flex; align-items: flex-end; justify-content: space-between;
+    padding-bottom: 5vh; color: var(--soft); font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; }
+  .big { font: 500 clamp(40px, 6.4vw, 104px)/1.02 "Page Serif", Georgia, serif; letter-spacing: -0.01em; margin: 0 0 18vh; max-width: 15ch; }
+  .big em { font-style: italic; font-weight: 400; color: var(--pink); }
+  .big.right { margin-left: auto; text-align: right; }
+  .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(20px, 3vw, 48px); margin: 0 0 18vh; max-width: 1200px; }
+  .cols h3 { font: 500 30px/1.1 "Page Serif", Georgia, serif; margin: 0 0 10px; }
+  .cols p { margin: 0; color: var(--soft); }
+  .notes { font: 500 clamp(28px, 3.6vw, 56px)/1.25 "Page Serif", Georgia, serif; margin: 0 0 18vh; columns: 2; column-gap: 6vw; max-width: 1300px; }
+  .notes span { display: block; break-inside: avoid; }
+  .notes span i { color: var(--soft); font-size: 0.5em; letter-spacing: 0.12em; text-transform: uppercase; font-style: normal; display: block; }
+  .buy { display: flex; gap: 14px; flex-wrap: wrap; margin: 0 0 18vh; }
+  .btn { font: 600 15px/1 system-ui, sans-serif; letter-spacing: 0.04em; padding: 16px 26px; border-radius: 999px; border: 0; background: var(--ink); color: #120a0d; }
+  .btn.line { background: transparent; color: var(--ink); border: 1px solid rgba(244,238,240,0.45); }
+  .foot { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 0 0 40px; color: var(--soft); font-size: 13px; }
+  .foot a { color: var(--soft); }
+  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } .notes { columns: 1; } .nav .links span:not(:last-child) { display: none; } }
+
+  /* ── The glass ──────────────────────────────────────────────────────
+     backdrop-filter runs the SVG filter below on whatever the browser has
+     already drawn behind this box, every frame, without any script. The
+     mask cuts it to the letter shapes, so outside the letters the page is
+     exactly as it was. */
+  .lens { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none;
+    -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+  .lens canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* ── Controls ───────────────────────────────────────────────────────
+     Folded away by default, so the page reads as a page. */
+  .tune { position: fixed; right: 18px; bottom: 18px; z-index: 20; font: 13px/1.3 system-ui, sans-serif; }
+  .tune > button { background: rgba(20,14,17,0.72); color: var(--ink); border: 1px solid rgba(244,238,240,0.18);
+    border-radius: 999px; padding: 10px 16px; font: 600 13px/1 system-ui, sans-serif; letter-spacing: 0.06em;
+    -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); cursor: pointer; float: right; }
+  .tune .sheet { display: none; clear: both; width: 268px; margin-bottom: 10px; padding: 14px 16px 10px;
+    background: rgba(20,14,17,0.78); border: 1px solid rgba(244,238,240,0.14); border-radius: 18px;
+    -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3); }
+  .tune.open .sheet { display: block; }
+  .tune label { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 10px; margin: 0 0 10px; color: var(--soft); }
+  .tune input[type=range] { width: 100%; accent-color: var(--pink); }
+  .tune select, .tune input[type=text] { width: 100%; box-sizing: border-box; background: rgba(255,255,255,0.06); color: var(--ink);
+    border: 1px solid rgba(244,238,240,0.16); border-radius: 8px; padding: 6px 8px; font: 13px system-ui, sans-serif; }
+  .tune .stat { color: #8d8287; font: 11px/1.4 ui-monospace, Menlo, monospace; margin-top: 4px; }
+  .noui .tune { display: none; }
+</style>
+</head>
+<body>
+
+<h1 class="sr-only" id="sr-text">Glass</h1>
+
+<div class="scene" aria-hidden="true"></div>
+
+<header class="nav">
+  <span class="brand">Maison Ume</span>
+  <nav class="links"><span>Fragrance</span><span>Atelier</span><span>Stockists</span><span>Pre-order</span></nav>
+</header>
+
+<!-- The filter the lens uses. Sizes and the map are filled in by the script.
+     color-interpolation-filters must stay sRGB: in the default linearRGB the
+     browser would re-curve the map's values and every offset would be wrong. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="glass" color-interpolation-filters="sRGB"
+          filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" width="1" height="1">
+    <feImage id="glass-map" preserveAspectRatio="none" x="0" y="0" width="1" height="1" result="map"/>
+    <feDisplacementMap id="glass-disp" in="SourceGraphic" in2="map" scale="0" xChannelSelector="R" yChannelSelector="G" result="bent"/>
+    <!-- Chrome samples the bend without smoothing, so where the glass
+         squeezes a wide strip into a few pixels the result goes jagged. A
+         blur well under a pixel hides it. -->
+    <feColorMatrix in="bent" type="saturate" values="1.15" result="vivid"/>
+    <feComponentTransfer in="vivid" result="lifted">
+      <!-- Lift the darks a little, the way Apple's glass does, so clear glass
+           over a black background still reads as glass and not as a hole. -->
+      <feFuncR type="linear" slope="1.04" intercept="0.045"/><feFuncG type="linear" slope="1.04" intercept="0.045"/><feFuncB type="linear" slope="1.04" intercept="0.05"/>
+    </feComponentTransfer>
+    <feGaussianBlur in="lifted" stdDeviation="0.35"/>
+  </filter>
+  <!-- Dispersion: the same bend three times, red a little less and blue a
+       little more, then put back together. Costs about three times the
+       filter work. -->
+  <filter id="glass-rgb" color-interpolation-filters="sRGB"
+          filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" width="1" height="1">
+    <feImage id="glass-map-rgb" preserveAspectRatio="none" x="0" y="0" width="1" height="1" result="map"/>
+    <feDisplacementMap id="disp-r" in="SourceGraphic" in2="map" scale="0" xChannelSelector="R" yChannelSelector="G" result="dr"/>
+    <feColorMatrix in="dr" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+    <feDisplacementMap id="disp-g" in="SourceGraphic" in2="map" scale="0" xChannelSelector="R" yChannelSelector="G" result="dg"/>
+    <feColorMatrix in="dg" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g"/>
+    <feDisplacementMap id="disp-b" in="SourceGraphic" in2="map" scale="0" xChannelSelector="R" yChannelSelector="G" result="db"/>
+    <feColorMatrix in="db" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b"/>
+    <feComposite in="r" in2="g" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="rg"/>
+    <feComposite in="rg" in2="b" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="bent"/>
+    <feColorMatrix in="bent" type="saturate" values="1.15" result="vivid"/>
+    <feComponentTransfer in="vivid" result="lifted">
+      <!-- Lift the darks a little, the way Apple's glass does, so clear glass
+           over a black background still reads as glass and not as a hole. -->
+      <feFuncR type="linear" slope="1.04" intercept="0.045"/><feFuncG type="linear" slope="1.04" intercept="0.045"/><feFuncB type="linear" slope="1.04" intercept="0.05"/>
+    </feComponentTransfer>
+    <feGaussianBlur in="lifted" stdDeviation="0.35"/>
+  </filter>
+</svg>
+
+<div class="lens" id="lens" aria-hidden="true"><canvas id="shine"></canvas></div>
+
+<main class="page">
+  <div class="hero-space"><span>Eau de parfum, 50 ml</span><span>Scroll</span></div>
+
+  <p class="big">A scent made in the <em>three weeks</em> the plum trees flower.</p>
+  <p class="big right">Picked at night, when the petals hold the most of it.</p>
+
+  <section class="cols">
+    <div><h3>Top</h3><p>Green plum skin, bergamot and a little pink pepper. Bright for the first twenty minutes, then it settles.</p></div>
+    <div><h3>Heart</h3><p>Plum blossom absolute, distilled the week it was picked. Soft and powdery, closer to fruit than to flowers.</p></div>
+    <div><h3>Base</h3><p>Hinoki wood, white musk and rice. Quiet on the skin and still there the next morning.</p></div>
+  </section>
+
+  <p class="notes">
+    <span><i>Batch</i>Two hundred and forty bottles</span>
+    <span><i>Bottled</i>March, by hand</span>
+    <span><i>Glass</i>Recycled, blown in Seto</span>
+    <span><i>Ships</i>From the first of April</span>
+  </p>
+
+  <p class="big">Nothing added to <em>make it last</em> longer than the flowers did.</p>
+
+  <div class="buy"><button class="btn">Pre-order, 180 CAD</button><button class="btn line">Request a sample</button></div>
+
+  <footer class="foot">
+    <span>Maison Ume is a made-up brand. This page is a demo of live glass text.</span>
+    <span>Photo by David Brooke Martin on <a href="https://unsplash.com">Unsplash</a></span>
+  </footer>
+</main>
+
+<div class="tune" id="tune">
+  <div class="sheet">
+    <label>Glass <select id="c-mode"><option value="rgb">clear + colour fringe</option><option value="on">clear</option><option value="off">off</option></select></label>
+    <label>Text <input type="text" id="c-text" maxlength="16"></label>
+    <label>Font <select id="c-font">
+      <option value="fonts/oleo-script-swash-caps-700.woff2">Oleo Script Swash Caps Bold</option>
+      <option value="fonts/oleo-script-swash-caps-400.woff2">Oleo Script Swash Caps</option>
+      <option value="fonts/yellowtail.woff2">Yellowtail</option>
+      <option value="fonts/dancing-script.woff2">Dancing Script Bold</option>
+      <option value="fonts/lobster.woff2">Lobster</option>
+      <option value="fonts/pacifico.woff2">Pacifico</option>
+      <option value="fonts/great-vibes.woff2">Great Vibes</option>
+      <option value="fonts/monsieur-la-doulaise.woff2">Monsieur La Doulaise</option>
+      <option value="fonts/m-plus-rounded-1c.woff2">M PLUS Rounded</option>
+    </select></label>
+    <label>Roundness <input type="range" id="c-round" min="0" max="1" step="0.01"></label>
+    <label>Zoom <input type="range" id="c-zoom" min="0" max="0.4" step="0.005"></label>
+    <label>Edge pull <input type="range" id="c-bend" min="0" max="2.5" step="0.01"></label>
+    <label>Fringe <input type="range" id="c-disp" min="0" max="0.3" step="0.005"></label>
+    <label>Shine <input type="range" id="c-shine" min="0" max="1.5" step="0.01"></label>
+    <div class="stat" id="stat">building</div>
+  </div>
+  <button type="button" id="tune-btn">Tune the glass</button>
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════════
+   LIVE GLASS TEXT, PROTOTYPE
+
+   How it works, in four steps, all of them run once per text or size
+   change and never per frame:
+
+   1. Draw the text to a canvas and keep its alpha. That is the shape.
+   2. For every pixel inside a letter, find its distance to the nearest
+      edge (an exact Euclidean distance transform). That says how far into
+      the stroke it is.
+   3. Turn distance into thickness with a rounded profile, so each stroke
+      is a tube: thin at the edge, full height in the middle. The slope of
+      that surface is which way, and how far, light bends there.
+   4. Write the bend into a displacement map (red = sideways, green =
+      up and down, 128 = no bend) and paint the highlights and rim from the
+      same surface onto a canvas on top.
+
+   The browser then does the rest every frame: backdrop-filter feeds it
+   whatever is behind the box, the displacement map moves those pixels,
+   and the mask keeps the effect inside the letters.
+
+   Chromium only for now. Safari and Firefox ignore backdrop-filter: url(),
+   so there the letters show their highlights but do not bend anything.
+   ══════════════════════════════════════════════════════════════════ */
+(function () {
+  var params = new URLSearchParams(location.search);
+  var S = {
+    text: params.get('text') || 'Blossom',
+    font: params.get('font') || 'fonts/oleo-script-swash-caps-700.woff2',
+    mode: params.get('glass') || 'rgb',         // on | rgb | off
+    bend: num(params.get('bend'), 1),           // strength of the pull at the edge, 1 = 9% of the font size
+    zoom: num(params.get('zoom'), 0.12),        // how much each letter magnifies what is behind it. 0.12 is about 1.14x
+    edgeDir: params.get('edge') === 'in' ? 1 : -1,   // -1: the rim pulls in what is beyond the edge (Apple). 1: it stretches the inside outward
+    pin: params.get('pin') === '1',             // 1: the word stays put while the page scrolls (for the bench)
+    round: num(params.get('round'), 0.35),      // 0: thin sharp edge, clear middle. 1: round all the way across
+    shine: num(params.get('shine'), 1),
+    fit: num(params.get('fit'), 0.42),          // tallest the text may be, as a share of the screen height
+    dispersion: num(params.get('disp'), 0.12)   // red and blue scale apart by this much
+  };
+  if (params.get('ui') === '0') document.documentElement.classList.add('noui');
+  if (params.get('still') === '1') document.documentElement.classList.add('still');
+
+  function num(v, d) { var n = parseFloat(v); return isFinite(n) ? n : d; }
+
+  var lens = document.getElementById('lens');
+  var shine = document.getElementById('shine');
+  var stat = document.getElementById('stat');
+  var LAST = { buildMs: 0, mapW: 0, mapH: 0, cssW: 0, cssH: 0, fontPx: 0, font: '' };
+
+  /* ── 1. the shape ─────────────────────────────────────────────────── */
+  var FONT = '"Glass Face", system-ui, sans-serif';
+
+  // The glass face is loaded by URL, so any .woff2 or .ttf works, and
+  // ?font=<url> swaps it. If it fails or takes over 3 seconds the system
+  // bold face is used, so the glass still builds.
+  var faceLoaded = false;
+  function fontReady() {
+    if (!window.FontFace) return Promise.resolve();
+    var face = new FontFace('Glass Face', 'url(' + S.font + ')', { weight: '800' });
+    document.fonts.add(face);
+    var load = face.load().then(function () { faceLoaded = true; });
+    var timeout = new Promise(function (res) { setTimeout(res, 3000); });
+    return Promise.race([load, timeout]).catch(function () {});
+  }
+
+  function measure(fontPx) {
+    var c = document.createElement('canvas').getContext('2d');
+    c.font = '800 ' + fontPx + 'px ' + FONT;
+    var m = c.measureText(S.text);
+    return {
+      left: m.actualBoundingBoxLeft, right: m.actualBoundingBoxRight,
+      ascent: m.actualBoundingBoxAscent, descent: m.actualBoundingBoxDescent
+    };
+  }
+
+  /* ── 2. exact distance transform (Felzenszwalb and Huttenlocher) ──── */
+  var INF = 1e20;
+  function edt1d(f, n, d, v, z) {
+    var k = 0, q, s;
+    v[0] = 0; z[0] = -INF; z[1] = INF;
+    for (q = 1; q < n; q++) {
+      s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+      while (s <= z[k]) { k--; s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); }
+      k++; v[k] = q; z[k] = s; z[k + 1] = INF;
+    }
+    k = 0;
+    for (q = 0; q < n; q++) {
+      while (z[k + 1] < q) k++;
+      var dq = q - v[k];
+      d[q] = dq * dq + f[v[k]];
+    }
+  }
+  // grid: 0 outside the letters, INF inside. Returns distance in pixels to
+  // the nearest outside pixel.
+  function edt(grid, w, h) {
+    var n = Math.max(w, h);
+    var f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
+    var x, y;
+    for (x = 0; x < w; x++) {
+      for (y = 0; y < h; y++) f[y] = grid[y * w + x];
+      edt1d(f, h, d, v, z);
+      for (y = 0; y < h; y++) grid[y * w + x] = d[y];
+    }
+    for (y = 0; y < h; y++) {
+      for (x = 0; x < w; x++) f[x] = grid[y * w + x];
+      edt1d(f, w, d, v, z);
+      for (x = 0; x < w; x++) grid[y * w + x] = Math.sqrt(d[x]);
+    }
+    return grid;
+  }
+
+  function boxBlur(src, w, h, r) {
+    var tmp = new Float32Array(w * h), out = new Float32Array(w * h), x, y, acc, i, span = 2 * r + 1;
+    for (y = 0; y < h; y++) {
+      acc = 0; i = y * w;
+      for (x = -r; x <= r; x++) acc += src[i + Math.min(w - 1, Math.max(0, x))];
+      for (x = 0; x < w; x++) {
+        tmp[i + x] = acc / span;
+        acc += src[i + Math.min(w - 1, x + r + 1)] - src[i + Math.max(0, x - r)];
+      }
+    }
+    for (x = 0; x < w; x++) {
+      acc = 0;
+      for (y = -r; y <= r; y++) acc += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
+      for (y = 0; y < h; y++) {
+        out[y * w + x] = acc / span;
+        acc += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x];
+      }
+    }
+    return out;
+  }
+
+  /* ── build everything for the current text and size ──────────────── */
+  function build(padOverride) {
+    var t0 = performance.now();
+    document.getElementById('sr-text').textContent = S.text;
+
+    // Font size: as big as fits 84% of the width and 42% of the height.
+    var probe = measure(100);
+    var wPer = (probe.left + probe.right) / 100, hPer = (probe.ascent + probe.descent) / 100;
+    var fontPx = Math.max(24, Math.min(innerWidth * 0.84 / Math.max(wPer, 0.01), innerHeight * S.fit / Math.max(hPer, 0.01)));
+    var m = measure(fontPx);
+
+    // Roundness 0 to 1 sets how wide the curved edge is: from a thin bevel
+    // with a flat, clear middle to a curve that spans the whole stroke.
+    var R = Math.max(2, (0.02 + 0.14 * S.round) * fontPx);   // bevel radius, CSS px
+    var maxOff = S.bend * R;                           // first guess, replaced in 4b
+    var pad = typeof padOverride === 'number' ? padOverride : Math.ceil(maxOff + 4);
+    var cssW = Math.ceil(m.left + m.right + pad * 2);
+    var cssH = Math.ceil(m.ascent + m.descent + pad * 2);
+    var s = Math.min(window.devicePixelRatio || 1, 2); // map resolution per CSS px
+    var W = Math.ceil(cssW * s), H = Math.ceil(cssH * s);
+
+    // 1. shape
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var cx = cv.getContext('2d');
+    cx.scale(s, s);
+    cx.font = '800 ' + fontPx + 'px ' + FONT;
+    cx.fillStyle = '#fff';
+    cx.fillText(S.text, pad + m.left, pad + m.ascent);
+    var alpha = cx.getImageData(0, 0, W, H).data;
+    var maskURL = cv.toDataURL('image/png');
+
+    // 2. distance inside the letters, in map pixels
+    var N = W * H, grid = new Float64Array(N), i;
+    for (i = 0; i < N; i++) grid[i] = alpha[i * 4 + 3] >= 128 ? INF : 0;
+    edt(grid, W, H);
+
+    // 3. rounded surface. Distance past the bevel radius is the flat top.
+    // Liquid: a cubic shoulder, steepest at the very edge and flat by one
+    // bevel radius in, so the middle of every stroke stays clear and the
+    // bending lives in a narrow band at the edge, the way Apple's glass does.
+    // Tube: a quarter circle all the way across, which distorts everything.
+    var Rm = R * s, hgt = new Float32Array(N), dd, u, rr = Math.min(1, Math.max(0, S.round));
+    for (i = 0; i < N; i++) {
+      dd = Math.min(grid[i], Rm);
+      u = 1 - dd / Rm;
+      hgt[i] = Rm * ((1 - rr) * (1 - u * u * u) + rr * Math.sqrt(Math.max(0, 1 - u * u)));
+    }
+    // Smooth the surface so every stroke rounds over its middle. Without
+    // this, a stroke thinner than two bevel radii has its two sides meet in
+    // a crease, the bend flips direction across it, and whatever is behind
+    // shows a hard seam down the centre of the letter. Three box passes
+    // approximate a Gaussian.
+    var rb = Math.max(1, Math.round(Rm * (0.12 + 0.18 * rr)));
+    hgt = boxBlur(boxBlur(boxBlur(hgt, W, H, rb), W, H, rb), W, H, rb);
+    // The steepest slope left after smoothing gets the full bend.
+    var maxMag = 1e-6;
+    for (var yy = 1; yy < H - 1; yy++) for (var xx = 1; xx < W - 1; xx++) {
+      var j = yy * W + xx, ax = (hgt[j + 1] - hgt[j - 1]) * 0.5, ay = (hgt[j + W] - hgt[j - W]) * 0.5;
+      var mm = ax * ax + ay * ay; if (mm > maxMag) maxMag = mm;
+    }
+    maxMag = Math.sqrt(maxMag);
+
+    // 4a. Direction and relative size of the bend at every pixel, from the
+    // slope of the surface: toward the thick middle of the stroke, the way a
+    // rounded lens magnifies. Zero on a flat top, largest at the edge.
+    var ux = new Float32Array(N), uy = new Float32Array(N), gxs = new Float32Array(N), gys = new Float32Array(N);
+    var x, y, gx, gy, mag, t;
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      i = y * W + x;
+      gx = (hgt[i + (x < W - 1 ? 1 : 0)] - hgt[i - (x > 0 ? 1 : 0)]) * 0.5;
+      gy = (hgt[i + (y < H - 1 ? W : 0)] - hgt[i - (y > 0 ? W : 0)]) * 0.5;
+      gxs[i] = gx; gys[i] = gy;
+      mag = Math.sqrt(gx * gx + gy * gy);
+      if (mag > 1e-6) { t = mag / maxMag; ux[i] = t * gx / mag; uy[i] = t * gy / mag; }
+    }
+
+    // 4b. How strong can the bend be before the image folds over?
+    // A pixel at x shows what is behind x + offset(x). If offset shrinks
+    // faster than x grows, neighbouring pixels swap order and the content
+    // flips and squeezes into a few pixels: jagged and upside down. So
+    // "bend 1" is the strongest bend that keeps the mapping stretched by at
+    // least FOLD_MARGIN everywhere except the worst 1% of letter pixels.
+    // The slider can go past it on purpose.
+    var FOLD_MARGIN = 0.3, lams = [];
+    for (y = 1; y < H - 1; y++) for (x = 1; x < W - 1; x++) {
+      i = y * W + x;
+      if (alpha[i * 4 + 3] < 128) continue;
+      var a11 = (ux[i + 1] - ux[i - 1]) * 0.5 * s, a22 = (uy[i + W] - uy[i - W]) * 0.5 * s;
+      var b12 = ((ux[i + W] - ux[i - W]) + (uy[i + 1] - uy[i - 1])) * 0.25 * s;
+      var lam = (a11 + a22) / 2 - Math.sqrt(((a11 - a22) / 2) * ((a11 - a22) / 2) + b12 * b12);
+      if (lam < 0) lams.push(lam);
+    }
+    lams.sort(function (p, q) { return p - q; });
+    var worst = lams.length ? lams[Math.floor(lams.length * 0.01)] : 0;
+    var noFold = worst < 0 ? (1 - FOLD_MARGIN) / -worst : R * 2;   // CSS px
+
+    // 4b2. The slab. This is the bend map that does the work; the no-fold
+    // figure above is kept only as a reference reading.
+    //
+    // Two parts, added together:
+    //  zoom  every pixel inside a letter shape samples toward the centre of
+    //        its own shape, so each piece of glass magnifies what is behind
+    //        it as a whole, like a thick block. ZOOM 0.12 is about 1.14x.
+    //  edge  inside the curved rim the glass samples from beyond the edge
+    //        and squeezes it into the rim. That squeeze folds the image on
+    //        purpose: it is the stretched, streaky band on the edge of
+    //        Apple's glass, and the colour fringe splits it into a rainbow.
+    // Pixel values are in map pixels; offsets come out in CSS px.
+    var OX = new Float32Array(N), OY = new Float32Array(N);
+    var lab = new Int32Array(N).fill(-1), sx = [], sy = [], sn = [], stack = new Int32Array(N);
+    for (i = 0; i < N; i++) {
+      if (lab[i] !== -1 || alpha[i * 4 + 3] < 128) continue;
+      var id = sx.length, top = 0, ax = 0, ay = 0, an = 0;
+      stack[top++] = i; lab[i] = id;
+      while (top) {
+        var j = stack[--top], jx = j % W, jy = (j - jx) / W;
+        ax += jx; ay += jy; an++;
+        if (jx > 0 && lab[j - 1] === -1 && alpha[(j - 1) * 4 + 3] >= 128) { lab[j - 1] = id; stack[top++] = j - 1; }
+        if (jx < W - 1 && lab[j + 1] === -1 && alpha[(j + 1) * 4 + 3] >= 128) { lab[j + 1] = id; stack[top++] = j + 1; }
+        if (jy > 0 && lab[j - W] === -1 && alpha[(j - W) * 4 + 3] >= 128) { lab[j - W] = id; stack[top++] = j - W; }
+        if (jy < H - 1 && lab[j + W] === -1 && alpha[(j + W) * 4 + 3] >= 128) { lab[j + W] = id; stack[top++] = j + W; }
+      }
+      sx.push(ax / an); sy.push(ay / an); sn.push(an);
+    }
+    var edgePx = S.bend * 0.09 * fontPx;            // strongest edge pull, CSS px
+    var maxAbs = 0;
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      i = y * W + x;
+      if (alpha[i * 4 + 3] === 0) continue;
+      var c = lab[i];
+      if (c < 0) {                                  // antialiased edge pixel: borrow a neighbour's shape
+        for (var nb = -1; nb <= 1 && c < 0; nb++) for (var mb = -1; mb <= 1 && c < 0; mb++) {
+          var k2 = (y + nb) * W + (x + mb);
+          if (k2 >= 0 && k2 < N && lab[k2] >= 0) c = lab[k2];
+        }
+      }
+      var zx = 0, zy = 0;
+      if (c >= 0) { zx = (sx[c] - x) / s * S.zoom; zy = (sy[c] - y) / s * S.zoom; }
+      var q = Math.min(1, grid[i] / Rm), wE = (1 - q) * (1 - q);
+      var gm = Math.sqrt(gxs[i] * gxs[i] + gys[i] * gys[i]);
+      var ex = 0, ey = 0;
+      if (gm > 1e-6) { ex = S.edgeDir * edgePx * wE * gxs[i] / gm; ey = S.edgeDir * edgePx * wE * gys[i] / gm; }
+      OX[i] = zx + ex; OY[i] = zy + ey;
+      var ab = Math.max(Math.abs(OX[i]), Math.abs(OY[i]));
+      if (ab > maxAbs) maxAbs = ab;
+    }
+    maxOff = maxAbs;
+    var pad2 = Math.ceil(maxOff + 4);
+    if (pad2 > pad) { pad = pad2; return build.call(null, pad); }
+
+    // 4c. displacement map and highlights
+    var mapImg = cx.createImageData(W, H), md = mapImg.data;
+    var shImg = cx.createImageData(W, H), sd = shImg.data;
+    var scale = 2 * maxOff * 1.02 + 0.001;             // feDisplacementMap scale, CSS px
+    var L = norm3(-0.45, -0.7, 0.55), Hh = norm3(L[0], L[1], L[2] + 1);
+    var LX = -0.57, LY = -0.82;                        // the light's direction on the page, top left
+    var L2 = norm3(0.5, 0.6, 0.45), H2 = norm3(L2[0], L2[1], L2[2] + 1);
+    var ox, oy, nx, ny, nz, nl, spec, spec2, fres, a, cov;
+    for (y = 0; y < H; y++) {
+      for (x = 0; x < W; x++) {
+        i = y * W + x;
+        var o = i * 4;
+        gx = gxs[i]; gy = gys[i];
+        ox = OX[i]; oy = OY[i];
+        md[o] = Math.round(255 * (0.5 + ox / scale));
+        md[o + 1] = Math.round(255 * (0.5 + oy / scale));
+        md[o + 2] = 128; md[o + 3] = 255;
+
+        cov = alpha[o + 3] / 255;
+        if (cov <= 0) { sd[o + 3] = 0; continue; }
+        // The light comes from the top left. Every term below is drawn
+        // from the same surface that bends the backdrop, so the highlights
+        // sit exactly where the glass is curved.
+        var dist = grid[i];                          // map px from the edge
+        var mg = Math.sqrt(gx * gx + gy * gy);
+        var outX = mg > 1e-6 ? -gx / mg : 0, outY = mg > 1e-6 ? -gy / mg : 0;   // points out of the letter
+        var facing = Math.max(0, outX * LX + outY * LY);       // edge turned toward the light
+        var away = Math.max(0, -(outX * LX + outY * LY));      // edge turned away from it
+        // Rim: a line about a pixel wide on the very edge. Bright where it
+        // faces the light, faint on the far side, never completely gone.
+        var band = Math.exp(-dist / (1.1 * s));
+        var rim = band * (0.22 + 0.78 * facing) + band * away * 0.3;
+        // A broad, soft sheen on the curved shoulder facing the light.
+        var k = 2.2 / maxMag;
+        nx = -gx * k; ny = -gy * k; nz = 1;
+        nl = Math.sqrt(nx * nx + ny * ny + nz * nz); nx /= nl; ny /= nl; nz /= nl;
+        spec = Math.pow(Math.max(0, nx * Hh[0] + ny * Hh[1] + nz * Hh[2]), 24) * 0.42;
+        // Depth: the shoulder turned away from the light is a little darker.
+        var shade = Math.exp(-dist / (Rm * 0.7)) * away * 0.2;
+        var white = Math.min(1, S.shine * (rim * 0.95 + spec));
+        var dark = shade * (1 - white);
+        a = white + dark + 0.015 * (1 - white - dark);         // last term: the faintest cool tint
+        var lum = a > 1e-6 ? (255 * white + 235 * 0.015 * (1 - white - dark)) / a : 0;
+        sd[o] = lum; sd[o + 1] = lum; sd[o + 2] = Math.min(255, lum + 6);
+        sd[o + 3] = Math.round(255 * Math.min(1, a) * cov);
+      }
+    }
+
+    var mc = document.createElement('canvas'); mc.width = W; mc.height = H;
+    mc.getContext('2d').putImageData(mapImg, 0, 0);
+    var mapURL = mc.toDataURL('image/png');
+
+    shine.width = W; shine.height = H;
+    shine.getContext('2d').putImageData(shImg, 0, 0);
+
+    // Hand it to the browser.
+    lens.style.width = cssW + 'px'; lens.style.height = cssH + 'px';
+    // Whole pixels only. Half a pixel off and the mask lands between
+    // pixels, so a ring along every letter edge gets filtered twice.
+    lens.style.left = Math.round((innerWidth - cssW) / 2) + 'px';
+    // The word scrolls with the page over the fixed photo, so the glass
+    // moves across the blossoms. ?pin=1 keeps it in place instead.
+    lens.style.position = S.pin ? 'fixed' : 'absolute';
+    lens.style.top = Math.round(innerHeight * 0.52 - cssH / 2) + 'px';
+    lens.style.webkitMaskImage = lens.style.maskImage = 'url(' + maskURL + ')';
+    ['glass', 'glass-rgb'].forEach(function (id) {
+      var f = document.getElementById(id);
+      f.setAttribute('width', cssW); f.setAttribute('height', cssH);
+    });
+    ['glass-map', 'glass-map-rgb'].forEach(function (id) {
+      var im = document.getElementById(id);
+      im.setAttribute('href', mapURL);
+      im.setAttribute('width', cssW); im.setAttribute('height', cssH);
+    });
+    document.getElementById('glass-disp').setAttribute('scale', scale);
+    document.getElementById('disp-r').setAttribute('scale', scale * (1 - S.dispersion));
+    document.getElementById('disp-g').setAttribute('scale', scale);
+    document.getElementById('disp-b').setAttribute('scale', scale * (1 + S.dispersion));
+    applyMode();
+
+    LAST = { components: sx.length, noFoldPx: Math.round(noFold * 10) / 10, bendPx: Math.round(maxOff * 10) / 10, buildMs: Math.round(performance.now() - t0), mapW: W, mapH: H, cssW: cssW, cssH: cssH,
+      fontPx: Math.round(fontPx), font: faceLoaded ? S.font.split('/').pop() : 'fallback' };
+    stat.textContent = 'built in ' + LAST.buildMs + 'ms, map ' + W + 'x' + H + ', font ' + LAST.font;
+  }
+
+  function norm3(x, y, z) { var l = Math.sqrt(x * x + y * y + z * z); return [x / l, y / l, z / l]; }
+
+  function applyMode() {
+    var f = S.mode === 'off' ? 'none' : S.mode === 'rgb' ? 'url(#glass-rgb)' : 'url(#glass)';
+    lens.style.webkitBackdropFilter = lens.style.backdropFilter = f;
+    shine.style.display = S.mode === 'off' ? 'none' : 'block';
+  }
+
+  /* ── controls ─────────────────────────────────────────────────────── */
+  var timer = 0;
+  function later() { clearTimeout(timer); timer = setTimeout(function () { build(); }, 120); }
+  function bind(id, key, parse) {
+    var el = document.getElementById(id);
+    if (key in S) el.value = S[key];
+    el.addEventListener('input', function () { S[key] = parse(el.value); later(); });
+  }
+  bind('c-text', 'text', function (v) { return v || ' '; });
+  bind('c-bend', 'bend', parseFloat);
+  bind('c-round', 'round', parseFloat);
+  bind('c-shine', 'shine', parseFloat);
+  bind('c-disp', 'dispersion', parseFloat);
+  bind('c-zoom', 'zoom', parseFloat);
+  // The font reloads the page with the choice in the address, so a setting
+  // you like can be copied as a link.
+  var fontEl = document.getElementById('c-font');
+  fontEl.value = S.font;
+  fontEl.addEventListener('change', function () {
+    var p = new URLSearchParams(location.search);
+    p.set('font', fontEl.value);
+    location.search = p.toString();
+  });
+  var modeEl = document.getElementById('c-mode');
+  modeEl.value = S.mode;
+  modeEl.addEventListener('change', function () { S.mode = modeEl.value; applyMode(); });
+  var tune = document.getElementById('tune');
+  document.getElementById('tune-btn').addEventListener('click', function () {
+    var open = tune.classList.toggle('open');
+    this.textContent = open ? 'Close' : 'Tune the glass';
+  });
+  addEventListener('resize', later);
+
+  // For the bench and for checking: what was actually built.
+  window.GlassLive = {
+    report: function () { return Object.assign({ mode: S.mode, bend: S.bend, round: S.round }, LAST); },
+    set: function (k, v) { S[k] = v; if (k === 'mode') applyMode(); else build(); }
+  };
+
+  fontReady().then(function () { build(); });
+})();
+</script>
+</body>
+</html>
