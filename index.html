@@ -2,605 +2,571 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Live glass text, prototype</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Glass</title>
 <style>
-  @font-face { font-family: "Page Serif"; src: url("fonts/cormorant-garamond-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
-  @font-face { font-family: "Page Serif"; src: url("fonts/cormorant-garamond-400-italic.woff2") format("woff2"); font-style: italic; font-weight: 400; font-display: swap; }
-  :root { color-scheme: dark; --ink: #f4eef0; --soft: #b9aeb3; --pink: #f3b6c8; }
-  html, body { margin: 0; background: #050405; color: var(--ink); }
-  body { font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; overscroll-behavior: none; }
+  body { font: 13px/1.3 -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  #stage.held { cursor: grabbing; }
+  #stage { outline: 0; }
+  .keys #stage:focus { outline: 2px solid #fff; outline-offset: -4px; }
+  #err { position: fixed; inset: 0; display: none; place-content: center; text-align: center; padding: 30px; font-size: 16px; }
 
-  /* ── What sits behind the glass ─────────────────────────────────────
-     A fixed photograph and a long page of text that scrolls over it.
-     Everything here is ordinary HTML. The glass never reads any of it from
-     JavaScript: the browser hands whatever it drew to the filter. */
-  .scene { position: fixed; inset: 0; z-index: 0; background: #050405 url("blossom.jpg") 62% 55% / cover no-repeat; }
-  .scene::after { content: ""; position: absolute; inset: 0;
-    background: linear-gradient(180deg, rgba(5,4,5,0.35) 0%, rgba(5,4,5,0) 30%, rgba(5,4,5,0) 70%, rgba(5,4,5,0.6) 100%); }
+  .hint { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 9px 14px; border-radius: 12px; background: rgba(18,18,20,.86); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .5s; }
+  .hint.on { opacity: 1; }
 
-  .nav { position: fixed; top: 0; left: 0; right: 0; z-index: 8; display: flex; align-items: center;
-    background: linear-gradient(180deg, rgba(5,4,5,0.92) 0%, rgba(5,4,5,0.6) 60%, rgba(5,4,5,0) 100%); padding-bottom: 34px !important;
-    justify-content: space-between; padding: 22px clamp(20px, 4vw, 56px); font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; }
-  .nav .brand { font: italic 400 24px/1 "Page Serif", Georgia, serif; letter-spacing: 0.02em; text-transform: none; }
-  .nav .links { display: flex; gap: clamp(14px, 2.4vw, 34px); color: var(--soft); }
-  .nav .links span:last-child { color: var(--ink); border: 1px solid rgba(244,238,240,0.35); border-radius: 999px; padding: 7px 14px; }
+  .bar { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 6px; align-items: center;
+    padding: 6px; border-radius: 16px; background: rgba(18,18,20,.86); max-width: calc(100vw - 20px); }
+  .bar input { width: 128px; height: 40px; border: 0; border-radius: 10px; background: rgba(255,255,255,.09); color: #fff; padding: 0 12px; font: 500 16px/1 inherit; font-family: inherit; }
+  .sw { width: 40px; height: 40px; border-radius: 10px; border: 0; padding: 0; cursor: pointer; background-size: cover; background-position: center; opacity: .8; flex: none; }
+  .sw[aria-pressed=true] { box-shadow: 0 0 0 2px rgba(18,18,20,1), 0 0 0 4px #fff; opacity: 1; }
+  .btn { height: 40px; padding: 0 14px; border: 0; border-radius: 10px; background: rgba(255,255,255,.09); color: #fff; font: 500 13px/1 inherit; font-family: inherit; cursor: pointer; white-space: nowrap; }
+  .btn[aria-expanded=true], .btn[aria-pressed=true] { background: #fff; color: #111; }
+  .bar :focus-visible, .panel :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-  .page { position: relative; z-index: 1; padding: 0 clamp(20px, 6vw, 96px); }
-  .hero-space { height: 92vh; display: flex; align-items: flex-end; justify-content: space-between;
-    padding-bottom: 5vh; color: var(--soft); font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; }
-  .big { font: 500 clamp(40px, 6.4vw, 104px)/1.02 "Page Serif", Georgia, serif; letter-spacing: -0.01em; margin: 0 0 18vh; max-width: 15ch; }
-  .big em { font-style: italic; font-weight: 400; color: var(--pink); }
-  .big.right { margin-left: auto; text-align: right; }
-  .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(20px, 3vw, 48px); margin: 0 0 18vh; max-width: 1200px; }
-  .cols h3 { font: 500 30px/1.1 "Page Serif", Georgia, serif; margin: 0 0 10px; }
-  .cols p { margin: 0; color: var(--soft); }
-  .notes { font: 500 clamp(28px, 3.6vw, 56px)/1.25 "Page Serif", Georgia, serif; margin: 0 0 18vh; columns: 2; column-gap: 6vw; max-width: 1300px; }
-  .notes span { display: block; break-inside: avoid; }
-  .notes span i { color: var(--soft); font-size: 0.5em; letter-spacing: 0.12em; text-transform: uppercase; font-style: normal; display: block; }
-  .buy { display: flex; gap: 14px; flex-wrap: wrap; margin: 0 0 18vh; }
-  .btn { font: 600 15px/1 system-ui, sans-serif; letter-spacing: 0.04em; padding: 16px 26px; border-radius: 999px; border: 0; background: var(--ink); color: #120a0d; }
-  .btn.line { background: transparent; color: var(--ink); border: 1px solid rgba(244,238,240,0.45); }
-  .foot { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 0 0 40px; color: var(--soft); font-size: 13px; }
-  .foot a { color: var(--soft); }
-  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } .notes { columns: 1; } .nav .links span:not(:last-child) { display: none; } }
-
-  /* ── The glass ──────────────────────────────────────────────────────
-     backdrop-filter runs the SVG filter below on whatever the browser has
-     already drawn behind this box, every frame, without any script. The
-     mask cuts it to the letter shapes, so outside the letters the page is
-     exactly as it was. */
-  .lens { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none;
-    -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
-    -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
-  .lens canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-
-  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-
-  /* ── Controls ───────────────────────────────────────────────────────
-     Folded away by default, so the page reads as a page. */
-  .tune { position: fixed; right: 18px; bottom: 18px; z-index: 20; font: 13px/1.3 system-ui, sans-serif; }
-  .tune > button { background: rgba(20,14,17,0.72); color: var(--ink); border: 1px solid rgba(244,238,240,0.18);
-    border-radius: 999px; padding: 10px 16px; font: 600 13px/1 system-ui, sans-serif; letter-spacing: 0.06em;
-    -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); cursor: pointer; float: right; }
-  .tune .sheet { display: none; clear: both; width: 268px; margin-bottom: 10px; padding: 14px 16px 10px;
-    background: rgba(20,14,17,0.78); border: 1px solid rgba(244,238,240,0.14); border-radius: 18px;
-    -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3); }
-  .tune.open .sheet { display: block; }
-  .tune label { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 10px; margin: 0 0 10px; color: var(--soft); }
-  .tune input[type=range] { width: 100%; accent-color: var(--pink); }
-  .tune select, .tune input[type=text] { width: 100%; box-sizing: border-box; background: rgba(255,255,255,0.06); color: var(--ink);
-    border: 1px solid rgba(244,238,240,0.16); border-radius: 8px; padding: 6px 8px; font: 13px system-ui, sans-serif; }
-  .tune .stat { color: #8d8287; font: 11px/1.4 ui-monospace, Menlo, monospace; margin-top: 4px; }
-  .noui .tune { display: none; }
+  .panel { position: fixed; right: 18px; top: 18px; width: 264px; max-height: calc(100% - 110px); overflow: auto; padding: 14px 16px 8px; border-radius: 16px; background: rgba(18,18,20,.9); display: none; }
+  .panel.open { display: block; }
+  .panel label { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin-bottom: 11px; color: rgba(255,255,255,.72); }
+  .panel output { color: #fff; font-variant-numeric: tabular-nums; }
+  .panel input[type=range] { grid-column: 1 / -1; width: 100%; margin: 0; height: 20px; accent-color: #fff; }
+  .panel select { grid-column: 1 / -1; height: 34px; border: 0; border-radius: 8px; background: rgba(255,255,255,.09); color: #fff; font: inherit; font-size: 16px; padding: 0 8px; }
+  .panel .row { display: flex; gap: 6px; margin: 2px 0 10px; }
+  .panel .row .btn { flex: 1; height: 36px; padding: 0 8px; }
+  .panel small { display: block; color: rgba(255,255,255,.5); font-size: 11px; margin: 0 0 8px; font-variant-numeric: tabular-nums; }
+  @media (max-width: 640px) {
+    .bar { gap: 5px; padding: 5px; } .bar input { width: 70px; padding: 0 9px; } .sw { width: 32px; border-radius: 9px; } .bar .btn { padding: 0 9px; font-size: 12px; }
+    .panel { left: 10px; right: 10px; top: auto; bottom: calc(80px + env(safe-area-inset-bottom)); width: auto; max-height: 40%; }
+  }
+  .noui .bar, .noui .panel, .noui .hint { display: none; }
 </style>
 </head>
 <body>
-
-<h1 class="sr-only" id="sr-text">Glass</h1>
-
-<div class="scene" aria-hidden="true"></div>
-
-<header class="nav">
-  <span class="brand">Maison Ume</span>
-  <nav class="links"><span>Fragrance</span><span>Atelier</span><span>Stockists</span><span>Pre-order</span></nav>
-</header>
-
-<!-- The filter the lens uses. Sizes and the map are filled in by the script.
-     color-interpolation-filters must stay sRGB: in the default linearRGB the
-     browser would re-curve the map's values and every offset would be wrong. -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <filter id="glass" color-interpolation-filters="sRGB"
-          filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" width="1" height="1">
-    <feImage id="glass-map" preserveAspectRatio="none" x="0" y="0" width="1" height="1" result="map"/>
-    <feDisplacementMap id="glass-disp" in="SourceGraphic" in2="map" scale="0" xChannelSelector="R" yChannelSelector="G" result="bent"/>
-    <!-- Chrome samples the bend without smoothing, so where the glass
-         squeezes a wide strip into a few pixels the result goes jagged. A
-         blur well under a pixel hides it. -->
-    <feColorMatrix in="bent" type="saturate" values="1.15" result="vivid"/>
-    <feComponentTransfer in="vivid" result="lifted">
-      <!-- Lift the darks a little, the way Apple's glass does, so clear glass
-           over a black background still reads as glass and not as a hole. -->
-      <feFuncR type="linear" slope="1.04" intercept="0.045"/><feFuncG type="linear" slope="1.04" intercept="0.045"/><feFuncB type="linear" slope="1.04" intercept="0.05"/>
-    </feComponentTransfer>
-    <feGaussianBlur in="lifted" stdDeviation="0.35"/>
-  </filter>
-  <!-- Dispersion: the same bend three times, red a little less and blue a
-       little more, then put back together. Costs about three times the
-       filter work. -->
-  <filter id="glass-rgb" color-interpolation-filters="sRGB"
-          filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" width="1" height="1">
-    <feImage id="glass-map-rgb" preserveAspectRatio="none" x="0" y="0" width="1" height="1" result="map"/>
-    <feDisplacementMap id="disp-r" in="SourceGraphic" in2="map" scale="0" xChannelSelector="R" yChannelSelector="G" result="dr"/>
-    <feColorMatrix in="dr" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
-    <feDisplacementMap id="disp-g" in="SourceGraphic" in2="map" scale="0" xChannelSelector="R" yChannelSelector="G" result="dg"/>
-    <feColorMatrix in="dg" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g"/>
-    <feDisplacementMap id="disp-b" in="SourceGraphic" in2="map" scale="0" xChannelSelector="R" yChannelSelector="G" result="db"/>
-    <feColorMatrix in="db" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b"/>
-    <feComposite in="r" in2="g" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="rg"/>
-    <feComposite in="rg" in2="b" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="bent"/>
-    <feColorMatrix in="bent" type="saturate" values="1.15" result="vivid"/>
-    <feComponentTransfer in="vivid" result="lifted">
-      <!-- Lift the darks a little, the way Apple's glass does, so clear glass
-           over a black background still reads as glass and not as a hole. -->
-      <feFuncR type="linear" slope="1.04" intercept="0.045"/><feFuncG type="linear" slope="1.04" intercept="0.045"/><feFuncB type="linear" slope="1.04" intercept="0.05"/>
-    </feComponentTransfer>
-    <feGaussianBlur in="lifted" stdDeviation="0.35"/>
-  </filter>
-</svg>
-
-<div class="lens" id="lens" aria-hidden="true"><canvas id="shine"></canvas></div>
-
-<main class="page">
-  <div class="hero-space"><span>Eau de parfum, 50 ml</span><span>Scroll</span></div>
-
-  <p class="big">A scent made in the <em>three weeks</em> the plum trees flower.</p>
-  <p class="big right">Picked at night, when the petals hold the most of it.</p>
-
-  <section class="cols">
-    <div><h3>Top</h3><p>Green plum skin, bergamot and a little pink pepper. Bright for the first twenty minutes, then it settles.</p></div>
-    <div><h3>Heart</h3><p>Plum blossom absolute, distilled the week it was picked. Soft and powdery, closer to fruit than to flowers.</p></div>
-    <div><h3>Base</h3><p>Hinoki wood, white musk and rice. Quiet on the skin and still there the next morning.</p></div>
-  </section>
-
-  <p class="notes">
-    <span><i>Batch</i>Two hundred and forty bottles</span>
-    <span><i>Bottled</i>March, by hand</span>
-    <span><i>Glass</i>Recycled, blown in Seto</span>
-    <span><i>Ships</i>From the first of April</span>
-  </p>
-
-  <p class="big">Nothing added to <em>make it last</em> longer than the flowers did.</p>
-
-  <div class="buy"><button class="btn">Pre-order, 180 CAD</button><button class="btn line">Request a sample</button></div>
-
-  <footer class="foot">
-    <span>Maison Ume is a made-up brand. This page is a demo of live glass text.</span>
-    <span>Photo by David Brooke Martin on <a href="https://unsplash.com">Unsplash</a></span>
-  </footer>
-</main>
-
-<div class="tune" id="tune">
-  <div class="sheet">
-    <label>Glass <select id="c-mode"><option value="rgb">clear + colour fringe</option><option value="on">clear</option><option value="off">off</option></select></label>
-    <label>Text <input type="text" id="c-text" maxlength="16"></label>
-    <label>Font <select id="c-font">
-      <option value="fonts/oleo-script-swash-caps-700.woff2">Oleo Script Swash Caps Bold</option>
-      <option value="fonts/oleo-script-swash-caps-400.woff2">Oleo Script Swash Caps</option>
-      <option value="fonts/yellowtail.woff2">Yellowtail</option>
-      <option value="fonts/dancing-script.woff2">Dancing Script Bold</option>
-      <option value="fonts/lobster.woff2">Lobster</option>
-      <option value="fonts/pacifico.woff2">Pacifico</option>
-      <option value="fonts/great-vibes.woff2">Great Vibes</option>
-      <option value="fonts/monsieur-la-doulaise.woff2">Monsieur La Doulaise</option>
-      <option value="fonts/m-plus-rounded-1c.woff2">M PLUS Rounded</option>
-    </select></label>
-    <label>Roundness <input type="range" id="c-round" min="0" max="1" step="0.01"></label>
-    <label>Zoom <input type="range" id="c-zoom" min="0" max="0.4" step="0.005"></label>
-    <label>Edge pull <input type="range" id="c-bend" min="0" max="2.5" step="0.01"></label>
-    <label>Fringe <input type="range" id="c-disp" min="0" max="0.3" step="0.005"></label>
-    <label>Shine <input type="range" id="c-shine" min="0" max="1.5" step="0.01"></label>
-    <div class="stat" id="stat">building</div>
-  </div>
-  <button type="button" id="tune-btn">Tune the glass</button>
+<canvas id="stage" tabindex="0" role="img" aria-label="The word Glass, made of clear glass. Drag to turn it."></canvas>
+<div id="err"></div>
+<div class="hint" id="hint"></div>
+<div class="bar">
+  <input id="text" type="text" maxlength="14" aria-label="Word" spellcheck="false" autocomplete="off">
+  <span id="swatches" style="display:contents"></span>
+  <button class="btn" id="own" type="button">Yours</button>
+  <button class="btn" id="open" type="button" aria-expanded="false">Controls</button>
+  <input id="file" type="file" accept="image/*,video/*" hidden>
 </div>
+<div class="panel" id="panel"></div>
 
 <script>
 /* ══════════════════════════════════════════════════════════════════
-   LIVE GLASS TEXT, PROTOTYPE
+   GLASS LETTERS, TRACED
 
-   How it works, in four steps, all of them run once per text or size
-   change and never per frame:
+   The word is a solid piece of glass. For every pixel I follow one line
+   of light from the eye: into the front of a letter, bent by the real
+   refraction law, through the inside, bouncing off the inner walls when
+   it hits them too flat to get out, and out of the back. Whatever it
+   lands on behind the word is the colour you see.
 
-   1. Draw the text to a canvas and keep its alpha. That is the shape.
-   2. For every pixel inside a letter, find its distance to the nearest
-      edge (an exact Euclidean distance transform). That says how far into
-      the stroke it is.
-   3. Turn distance into thickness with a rounded profile, so each stroke
-      is a tube: thin at the edge, full height in the middle. The slope of
-      that surface is which way, and how far, light bends there.
-   4. Write the bend into a displacement map (red = sideways, green =
-      up and down, 128 = no bend) and paint the highlights and rim from the
-      same surface onto a canvas on top.
+   There are no triangles. The letters are a small picture that says, for
+   every point, how far it is to the nearest edge. Depth and round edges
+   are worked out from that on the graphics chip, so every slider except
+   the word and the font is free: nothing gets rebuilt.
 
-   The browser then does the rest every frame: backdrop-filter feeds it
-   whatever is behind the box, the displacement map moves those pixels,
-   and the mask keeps the effect inside the letters.
-
-   Chromium only for now. Safari and Firefox ignore backdrop-filter: url(),
-   so there the letters show their highlights but do not bend anything.
+   While it moves, each pixel gets one line of light. When it stops, more
+   are added on top until the picture is clean, and then nothing runs.
    ══════════════════════════════════════════════════════════════════ */
 (function () {
-  var params = new URLSearchParams(location.search);
-  var S = {
-    text: params.get('text') || 'Blossom',
-    font: params.get('font') || 'fonts/oleo-script-swash-caps-700.woff2',
-    mode: params.get('glass') || 'rgb',         // on | rgb | off
-    bend: num(params.get('bend'), 1),           // strength of the pull at the edge, 1 = 9% of the font size
-    zoom: num(params.get('zoom'), 0.12),        // how much each letter magnifies what is behind it. 0.12 is about 1.14x
-    edgeDir: params.get('edge') === 'in' ? 1 : -1,   // -1: the rim pulls in what is beyond the edge (Apple). 1: it stretches the inside outward
-    pin: params.get('pin') === '1',             // 1: the word stays put while the page scrolls (for the bench)
-    round: num(params.get('round'), 0.35),      // 0: thin sharp edge, clear middle. 1: round all the way across
-    shine: num(params.get('shine'), 1),
-    fit: num(params.get('fit'), 0.42),          // tallest the text may be, as a share of the screen height
-    dispersion: num(params.get('disp'), 0.12)   // red and blue scale apart by this much
-  };
-  if (params.get('ui') === '0') document.documentElement.classList.add('noui');
-  if (params.get('still') === '1') document.documentElement.classList.add('still');
+'use strict';
+var Q = new URLSearchParams(location.search);
+function num(k, d) { var n = parseFloat(Q.get(k)); return isFinite(n) ? n : d; }
+var S = {
+  text: Q.get('text') || 'Glass',
+  font: Q.get('font') || 'fonts/m-plus-rounded-1c.woff2',
+  back: Q.get('back') || 'photo',
+  depth: num('depth', 0.25),      // front to back, 1 = the font size
+  round: num('round', 0.105),     // radius of the rounded edge
+  ior: num('ior', 1.2),           // 1 bends nothing, 1.33 is water, 1.5 is glass, 2.4 is diamond
+  fringe: num('fringe', 0.035),   // how much more blue bends than red
+  frost: num('frost', 0),
+  tint: num('tint', 0.12),
+  shine: num('shine', 1),
+  shadow: num('shadow', -1),      // -1 picks what suits the picture
+  gap: num('gap', 1.1),           // how far behind the word the picture is
+  yaw: num('yaw', -24), pitch: num('pitch', 6), zoom: num('zoom', 1.05),
+  persp: num('persp', 72),        // camera angle in degrees. Small is flat, large is dramatic
+  turn: Q.get('turn') === '1'
+};
+var START = Object.assign({}, S);
+var FONTS = [['M PLUS Rounded', 'm-plus-rounded-1c'], ['Pacifico', 'pacifico'], ['Lobster', 'lobster'], ['Oleo Script', 'oleo-script-swash-caps-700'], ['Yellowtail', 'yellowtail'], ['Dancing Script', 'dancing-script']];
+if (Q.get('ui') === '0') document.documentElement.classList.add('noui');
 
-  function num(v, d) { var n = parseFloat(v); return isFinite(n) ? n : d; }
+var $ = function (id) { return document.getElementById(id); };
+var cv = $('stage');
+var gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+if (!gl) { $('err').style.display = 'grid'; $('err').textContent = 'This needs WebGL2, and this browser has it switched off.'; return; }
+var canHalf = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
 
-  var lens = document.getElementById('lens');
-  var shine = document.getElementById('shine');
-  var stat = document.getElementById('stat');
-  var LAST = { buildMs: 0, mapW: 0, mapH: 0, cssW: 0, cssH: 0, fontPx: 0, font: '' };
-
-  /* ── 1. the shape ─────────────────────────────────────────────────── */
-  var FONT = '"Glass Face", system-ui, sans-serif';
-
-  // The glass face is loaded by URL, so any .woff2 or .ttf works, and
-  // ?font=<url> swaps it. If it fails or takes over 3 seconds the system
-  // bold face is used, so the glass still builds.
-  var faceLoaded = false;
-  function fontReady() {
-    if (!window.FontFace) return Promise.resolve();
-    var face = new FontFace('Glass Face', 'url(' + S.font + ')', { weight: '800' });
-    document.fonts.add(face);
-    var load = face.load().then(function () { faceLoaded = true; });
-    var timeout = new Promise(function (res) { setTimeout(res, 3000); });
-    return Promise.race([load, timeout]).catch(function () {});
+/* ── the shape: distance to the nearest edge ───────────────────────── */
+// Runs in a worker, so typing never holds the page up.
+function field(a, W, H, em) {
+  var N = W * H, INF = 1e20, out = new Float64Array(N), inn = new Float64Array(N), i, x, y;
+  for (i = 0; i < N; i++) {
+    var v = a[i] / 255;
+    if (v === 1) { out[i] = 0; inn[i] = INF; }
+    else if (v === 0) { out[i] = INF; inn[i] = 0; }
+    else { var d = 0.5 - v; out[i] = d > 0 ? d * d : 0; inn[i] = d < 0 ? d * d : 0; }
   }
-
-  function measure(fontPx) {
-    var c = document.createElement('canvas').getContext('2d');
-    c.font = '800 ' + fontPx + 'px ' + FONT;
-    var m = c.measureText(S.text);
-    return {
-      left: m.actualBoundingBoxLeft, right: m.actualBoundingBoxRight,
-      ascent: m.actualBoundingBoxAscent, descent: m.actualBoundingBoxDescent
-    };
-  }
-
-  /* ── 2. exact distance transform (Felzenszwalb and Huttenlocher) ──── */
-  var INF = 1e20;
-  function edt1d(f, n, d, v, z) {
-    var k = 0, q, s;
-    v[0] = 0; z[0] = -INF; z[1] = INF;
+  var m = Math.max(W, H), f = new Float64Array(m), z = new Float64Array(m + 1), v2 = new Uint16Array(m);
+  function line(g, o, st, n) {
+    var k = 0, q, s, r; v2[0] = 0; z[0] = -INF; z[1] = INF; f[0] = g[o];
     for (q = 1; q < n; q++) {
-      s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
-      while (s <= z[k]) { k--; s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); }
-      k++; v[k] = q; z[k] = s; z[k + 1] = INF;
+      f[q] = g[o + q * st]; var q2 = q * q;
+      do { r = v2[k]; s = (f[q] - f[r] + q2 - r * r) / (q - r) / 2; } while (s <= z[k] && --k > -1);
+      k++; v2[k] = q; z[k] = s; z[k + 1] = INF;
     }
-    k = 0;
-    for (q = 0; q < n; q++) {
-      while (z[k + 1] < q) k++;
-      var dq = q - v[k];
-      d[q] = dq * dq + f[v[k]];
-    }
+    for (q = 0, k = 0; q < n; q++) { while (z[k + 1] < q) k++; r = v2[k]; g[o + q * st] = f[r] + (q - r) * (q - r); }
   }
-  // grid: 0 outside the letters, INF inside. Returns distance in pixels to
-  // the nearest outside pixel.
-  function edt(grid, w, h) {
-    var n = Math.max(w, h);
-    var f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
-    var x, y;
-    for (x = 0; x < w; x++) {
-      for (y = 0; y < h; y++) f[y] = grid[y * w + x];
-      edt1d(f, h, d, v, z);
-      for (y = 0; y < h; y++) grid[y * w + x] = d[y];
-    }
-    for (y = 0; y < h; y++) {
-      for (x = 0; x < w; x++) f[x] = grid[y * w + x];
-      edt1d(f, w, d, v, z);
-      for (x = 0; x < w; x++) grid[y * w + x] = Math.sqrt(d[x]);
-    }
-    return grid;
+  [out, inn].forEach(function (g) { for (x = 0; x < W; x++) line(g, x, W, H); for (y = 0; y < H; y++) line(g, y * W, 1, W); });
+  var D = new Float32Array(N), T = new Float32Array(N);
+  for (i = 0; i < N; i++) D[i] = Math.sqrt(inn[i]) - Math.sqrt(out[i]);
+  // Smooth it a little. Glass shows every wobble in a surface many times
+  // larger, and without this each stroke has a crease down its middle.
+  function blur(r) {
+    var sp = 2 * r + 1, s;
+    for (y = 0; y < H; y++) { s = 0; for (x = -r; x <= r; x++) s += D[y * W + Math.min(W - 1, Math.max(0, x))];
+      for (x = 0; x < W; x++) { T[y * W + x] = s / sp; s += D[y * W + Math.min(W - 1, x + r + 1)] - D[y * W + Math.max(0, x - r)]; } }
+    for (x = 0; x < W; x++) { s = 0; for (y = -r; y <= r; y++) s += T[Math.min(H - 1, Math.max(0, y)) * W + x];
+      for (y = 0; y < H; y++) { D[y * W + x] = s / sp; s += T[Math.min(H - 1, y + r + 1) * W + x] - T[Math.max(0, y - r) * W + x]; } }
   }
-
-  function boxBlur(src, w, h, r) {
-    var tmp = new Float32Array(w * h), out = new Float32Array(w * h), x, y, acc, i, span = 2 * r + 1;
-    for (y = 0; y < h; y++) {
-      acc = 0; i = y * w;
-      for (x = -r; x <= r; x++) acc += src[i + Math.min(w - 1, Math.max(0, x))];
-      for (x = 0; x < w; x++) {
-        tmp[i + x] = acc / span;
-        acc += src[i + Math.min(w - 1, x + r + 1)] - src[i + Math.max(0, x - r)];
-      }
-    }
-    for (x = 0; x < w; x++) {
-      acc = 0;
-      for (y = -r; y <= r; y++) acc += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
-      for (y = 0; y < h; y++) {
-        out[y * w + x] = acc / span;
-        acc += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x];
-      }
-    }
-    return out;
+  var rb = Math.max(1, Math.round(em * 0.011)); blur(rb); blur(rb); blur(rb);
+  var o = new Float32Array(N * 4);
+  for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+    i = y * W + x;
+    var xl = x > 0 ? 1 : 0, xr = x < W - 1 ? 1 : 0, yu = y > 0 ? W : 0, yd = y < H - 1 ? W : 0;
+    o[i * 4] = D[i] / em;
+    o[i * 4 + 1] = (D[i + xr] - D[i - xl]) / (xl + xr);
+    o[i * 4 + 2] = -(D[i + yd] - D[i - yu]) / ((yu + yd) / W);
   }
+  return o;
+}
+var worker = null;
+try { worker = new Worker(URL.createObjectURL(new Blob(['onmessage=function(e){var d=e.data,t=performance.now(),o=(' + field + ')(d.a,d.W,d.H,d.em);postMessage({o:o,id:d.id,ms:performance.now()-t},[o.buffer]);}'], { type: 'text/javascript' }))); } catch (e) {}
 
-  /* ── build everything for the current text and size ──────────────── */
-  function build(padOverride) {
-    var t0 = performance.now();
-    document.getElementById('sr-text').textContent = S.text;
-
-    // Font size: as big as fits 84% of the width and 42% of the height.
-    var probe = measure(100);
-    var wPer = (probe.left + probe.right) / 100, hPer = (probe.ascent + probe.descent) / 100;
-    var fontPx = Math.max(24, Math.min(innerWidth * 0.84 / Math.max(wPer, 0.01), innerHeight * S.fit / Math.max(hPer, 0.01)));
-    var m = measure(fontPx);
-
-    // Roundness 0 to 1 sets how wide the curved edge is: from a thin bevel
-    // with a flat, clear middle to a curve that spans the whole stroke.
-    var R = Math.max(2, (0.02 + 0.14 * S.round) * fontPx);   // bevel radius, CSS px
-    var maxOff = S.bend * R;                           // first guess, replaced in 4b
-    var pad = typeof padOverride === 'number' ? padOverride : Math.ceil(maxOff + 4);
-    var cssW = Math.ceil(m.left + m.right + pad * 2);
-    var cssH = Math.ceil(m.ascent + m.descent + pad * 2);
-    var s = Math.min(window.devicePixelRatio || 1, 2); // map resolution per CSS px
-    var W = Math.ceil(cssW * s), H = Math.ceil(cssH * s);
-
-    // 1. shape
-    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    var cx = cv.getContext('2d');
-    cx.scale(s, s);
-    cx.font = '800 ' + fontPx + 'px ' + FONT;
-    cx.fillStyle = '#fff';
-    cx.fillText(S.text, pad + m.left, pad + m.ascent);
-    var alpha = cx.getImageData(0, 0, W, H).data;
-    var maskURL = cv.toDataURL('image/png');
-
-    // 2. distance inside the letters, in map pixels
-    var N = W * H, grid = new Float64Array(N), i;
-    for (i = 0; i < N; i++) grid[i] = alpha[i * 4 + 3] >= 128 ? INF : 0;
-    edt(grid, W, H);
-
-    // 3. rounded surface. Distance past the bevel radius is the flat top.
-    // Liquid: a cubic shoulder, steepest at the very edge and flat by one
-    // bevel radius in, so the middle of every stroke stays clear and the
-    // bending lives in a narrow band at the edge, the way Apple's glass does.
-    // Tube: a quarter circle all the way across, which distorts everything.
-    var Rm = R * s, hgt = new Float32Array(N), dd, u, rr = Math.min(1, Math.max(0, S.round));
-    for (i = 0; i < N; i++) {
-      dd = Math.min(grid[i], Rm);
-      u = 1 - dd / Rm;
-      hgt[i] = Rm * ((1 - rr) * (1 - u * u * u) + rr * Math.sqrt(Math.max(0, 1 - u * u)));
-    }
-    // Smooth the surface so every stroke rounds over its middle. Without
-    // this, a stroke thinner than two bevel radii has its two sides meet in
-    // a crease, the bend flips direction across it, and whatever is behind
-    // shows a hard seam down the centre of the letter. Three box passes
-    // approximate a Gaussian.
-    var rb = Math.max(1, Math.round(Rm * (0.12 + 0.18 * rr)));
-    hgt = boxBlur(boxBlur(boxBlur(hgt, W, H, rb), W, H, rb), W, H, rb);
-    // The steepest slope left after smoothing gets the full bend.
-    var maxMag = 1e-6;
-    for (var yy = 1; yy < H - 1; yy++) for (var xx = 1; xx < W - 1; xx++) {
-      var j = yy * W + xx, ax = (hgt[j + 1] - hgt[j - 1]) * 0.5, ay = (hgt[j + W] - hgt[j - W]) * 0.5;
-      var mm = ax * ax + ay * ay; if (mm > maxMag) maxMag = mm;
-    }
-    maxMag = Math.sqrt(maxMag);
-
-    // 4a. Direction and relative size of the bend at every pixel, from the
-    // slope of the surface: toward the thick middle of the stroke, the way a
-    // rounded lens magnifies. Zero on a flat top, largest at the edge.
-    var ux = new Float32Array(N), uy = new Float32Array(N), gxs = new Float32Array(N), gys = new Float32Array(N);
-    var x, y, gx, gy, mag, t;
-    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
-      i = y * W + x;
-      gx = (hgt[i + (x < W - 1 ? 1 : 0)] - hgt[i - (x > 0 ? 1 : 0)]) * 0.5;
-      gy = (hgt[i + (y < H - 1 ? W : 0)] - hgt[i - (y > 0 ? W : 0)]) * 0.5;
-      gxs[i] = gx; gys[i] = gy;
-      mag = Math.sqrt(gx * gx + gy * gy);
-      if (mag > 1e-6) { t = mag / maxMag; ux[i] = t * gx / mag; uy[i] = t * gy / mag; }
-    }
-
-    // 4b. How strong can the bend be before the image folds over?
-    // A pixel at x shows what is behind x + offset(x). If offset shrinks
-    // faster than x grows, neighbouring pixels swap order and the content
-    // flips and squeezes into a few pixels: jagged and upside down. So
-    // "bend 1" is the strongest bend that keeps the mapping stretched by at
-    // least FOLD_MARGIN everywhere except the worst 1% of letter pixels.
-    // The slider can go past it on purpose.
-    var FOLD_MARGIN = 0.3, lams = [];
-    for (y = 1; y < H - 1; y++) for (x = 1; x < W - 1; x++) {
-      i = y * W + x;
-      if (alpha[i * 4 + 3] < 128) continue;
-      var a11 = (ux[i + 1] - ux[i - 1]) * 0.5 * s, a22 = (uy[i + W] - uy[i - W]) * 0.5 * s;
-      var b12 = ((ux[i + W] - ux[i - W]) + (uy[i + 1] - uy[i - 1])) * 0.25 * s;
-      var lam = (a11 + a22) / 2 - Math.sqrt(((a11 - a22) / 2) * ((a11 - a22) / 2) + b12 * b12);
-      if (lam < 0) lams.push(lam);
-    }
-    lams.sort(function (p, q) { return p - q; });
-    var worst = lams.length ? lams[Math.floor(lams.length * 0.01)] : 0;
-    var noFold = worst < 0 ? (1 - FOLD_MARGIN) / -worst : R * 2;   // CSS px
-
-    // 4b2. The slab. This is the bend map that does the work; the no-fold
-    // figure above is kept only as a reference reading.
-    //
-    // Two parts, added together:
-    //  zoom  every pixel inside a letter shape samples toward the centre of
-    //        its own shape, so each piece of glass magnifies what is behind
-    //        it as a whole, like a thick block. ZOOM 0.12 is about 1.14x.
-    //  edge  inside the curved rim the glass samples from beyond the edge
-    //        and squeezes it into the rim. That squeeze folds the image on
-    //        purpose: it is the stretched, streaky band on the edge of
-    //        Apple's glass, and the colour fringe splits it into a rainbow.
-    // Pixel values are in map pixels; offsets come out in CSS px.
-    var OX = new Float32Array(N), OY = new Float32Array(N);
-    var lab = new Int32Array(N).fill(-1), sx = [], sy = [], sn = [], stack = new Int32Array(N);
-    for (i = 0; i < N; i++) {
-      if (lab[i] !== -1 || alpha[i * 4 + 3] < 128) continue;
-      var id = sx.length, top = 0, ax = 0, ay = 0, an = 0;
-      stack[top++] = i; lab[i] = id;
-      while (top) {
-        var j = stack[--top], jx = j % W, jy = (j - jx) / W;
-        ax += jx; ay += jy; an++;
-        if (jx > 0 && lab[j - 1] === -1 && alpha[(j - 1) * 4 + 3] >= 128) { lab[j - 1] = id; stack[top++] = j - 1; }
-        if (jx < W - 1 && lab[j + 1] === -1 && alpha[(j + 1) * 4 + 3] >= 128) { lab[j + 1] = id; stack[top++] = j + 1; }
-        if (jy > 0 && lab[j - W] === -1 && alpha[(j - W) * 4 + 3] >= 128) { lab[j - W] = id; stack[top++] = j - W; }
-        if (jy < H - 1 && lab[j + W] === -1 && alpha[(j + W) * 4 + 3] >= 128) { lab[j + W] = id; stack[top++] = j + W; }
+var shape = null, buildId = 0, info = { buildMs: 0 };
+var faces = {};
+function loadFace(url) {
+  if (!faces[url]) { var f = new FontFace('G' + Object.keys(faces).length, 'url(' + url + ')'); document.fonts.add(f); faces[url] = f.load().then(function () { return '"' + f.family + '"'; }, function () { return 'bold system-ui'; }); }
+  return faces[url];
+}
+var cut = document.createElement('canvas'), cx = cut.getContext('2d', { willReadFrequently: true });
+function build() {
+  var id = ++buildId, t0 = performance.now();
+  return loadFace(S.font).then(function (fam) {
+    if (id !== buildId) return;
+    var txt = S.text.trim() || 'Glass', sys = fam === 'bold system-ui';
+    function font(px) { return sys ? 'bold ' + px + 'px system-ui' : px + 'px ' + fam; }
+    cx.font = font(200);
+    var m = cx.measureText(txt), w = (m.actualBoundingBoxLeft + m.actualBoundingBoxRight) / 200, h = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / 200;
+    var pad = 0.07, em = Math.min(300, 1400 / (w + 2 * pad));
+    var W = Math.ceil((w + 2 * pad) * em), H = Math.ceil((h + 2 * pad) * em);
+    cut.width = W; cut.height = H; cx.font = font(em); cx.fillStyle = '#fff';
+    cx.fillText(txt, (pad + m.actualBoundingBoxLeft / 200) * em, (pad + m.actualBoundingBoxAscent / 200) * em);
+    var px = cx.getImageData(0, 0, W, H).data, a = new Uint8Array(W * H);
+    for (var i = 0; i < a.length; i++) a[i] = px[i * 4 + 3];
+    var drawMs = performance.now() - t0;
+    return new Promise(function (ok) {
+      function done(o, ms) {
+        if (id !== buildId) return ok();
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fieldTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.FLOAT, o);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        shape = { hx: W / em / 2, hy: H / em / 2, w: w, h: h };
+        info.buildMs = Math.round(performance.now() - t0); info.mainMs = Math.round(drawMs); info.workMs = Math.round(ms); info.map = W + 'x' + H;
+        cv.setAttribute('aria-label', 'The word ' + txt + ', made of clear glass. Drag to turn it.');
+        wake(); ok();
       }
-      sx.push(ax / an); sy.push(ay / an); sn.push(an);
-    }
-    var edgePx = S.bend * 0.09 * fontPx;            // strongest edge pull, CSS px
-    var maxAbs = 0;
-    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
-      i = y * W + x;
-      if (alpha[i * 4 + 3] === 0) continue;
-      var c = lab[i];
-      if (c < 0) {                                  // antialiased edge pixel: borrow a neighbour's shape
-        for (var nb = -1; nb <= 1 && c < 0; nb++) for (var mb = -1; mb <= 1 && c < 0; mb++) {
-          var k2 = (y + nb) * W + (x + mb);
-          if (k2 >= 0 && k2 < N && lab[k2] >= 0) c = lab[k2];
-        }
-      }
-      var zx = 0, zy = 0;
-      if (c >= 0) { zx = (sx[c] - x) / s * S.zoom; zy = (sy[c] - y) / s * S.zoom; }
-      var q = Math.min(1, grid[i] / Rm), wE = (1 - q) * (1 - q);
-      var gm = Math.sqrt(gxs[i] * gxs[i] + gys[i] * gys[i]);
-      var ex = 0, ey = 0;
-      if (gm > 1e-6) { ex = S.edgeDir * edgePx * wE * gxs[i] / gm; ey = S.edgeDir * edgePx * wE * gys[i] / gm; }
-      OX[i] = zx + ex; OY[i] = zy + ey;
-      var ab = Math.max(Math.abs(OX[i]), Math.abs(OY[i]));
-      if (ab > maxAbs) maxAbs = ab;
-    }
-    maxOff = maxAbs;
-    var pad2 = Math.ceil(maxOff + 4);
-    if (pad2 > pad) { pad = pad2; return build.call(null, pad); }
-
-    // 4c. displacement map and highlights
-    var mapImg = cx.createImageData(W, H), md = mapImg.data;
-    var shImg = cx.createImageData(W, H), sd = shImg.data;
-    var scale = 2 * maxOff * 1.02 + 0.001;             // feDisplacementMap scale, CSS px
-    var L = norm3(-0.45, -0.7, 0.55), Hh = norm3(L[0], L[1], L[2] + 1);
-    var LX = -0.57, LY = -0.82;                        // the light's direction on the page, top left
-    var L2 = norm3(0.5, 0.6, 0.45), H2 = norm3(L2[0], L2[1], L2[2] + 1);
-    var ox, oy, nx, ny, nz, nl, spec, spec2, fres, a, cov;
-    for (y = 0; y < H; y++) {
-      for (x = 0; x < W; x++) {
-        i = y * W + x;
-        var o = i * 4;
-        gx = gxs[i]; gy = gys[i];
-        ox = OX[i]; oy = OY[i];
-        md[o] = Math.round(255 * (0.5 + ox / scale));
-        md[o + 1] = Math.round(255 * (0.5 + oy / scale));
-        md[o + 2] = 128; md[o + 3] = 255;
-
-        cov = alpha[o + 3] / 255;
-        if (cov <= 0) { sd[o + 3] = 0; continue; }
-        // The light comes from the top left. Every term below is drawn
-        // from the same surface that bends the backdrop, so the highlights
-        // sit exactly where the glass is curved.
-        var dist = grid[i];                          // map px from the edge
-        var mg = Math.sqrt(gx * gx + gy * gy);
-        var outX = mg > 1e-6 ? -gx / mg : 0, outY = mg > 1e-6 ? -gy / mg : 0;   // points out of the letter
-        var facing = Math.max(0, outX * LX + outY * LY);       // edge turned toward the light
-        var away = Math.max(0, -(outX * LX + outY * LY));      // edge turned away from it
-        // Rim: a line about a pixel wide on the very edge. Bright where it
-        // faces the light, faint on the far side, never completely gone.
-        var band = Math.exp(-dist / (1.1 * s));
-        var rim = band * (0.22 + 0.78 * facing) + band * away * 0.3;
-        // A broad, soft sheen on the curved shoulder facing the light.
-        var k = 2.2 / maxMag;
-        nx = -gx * k; ny = -gy * k; nz = 1;
-        nl = Math.sqrt(nx * nx + ny * ny + nz * nz); nx /= nl; ny /= nl; nz /= nl;
-        spec = Math.pow(Math.max(0, nx * Hh[0] + ny * Hh[1] + nz * Hh[2]), 24) * 0.42;
-        // Depth: the shoulder turned away from the light is a little darker.
-        var shade = Math.exp(-dist / (Rm * 0.7)) * away * 0.2;
-        var white = Math.min(1, S.shine * (rim * 0.95 + spec));
-        var dark = shade * (1 - white);
-        a = white + dark + 0.015 * (1 - white - dark);         // last term: the faintest cool tint
-        var lum = a > 1e-6 ? (255 * white + 235 * 0.015 * (1 - white - dark)) / a : 0;
-        sd[o] = lum; sd[o + 1] = lum; sd[o + 2] = Math.min(255, lum + 6);
-        sd[o + 3] = Math.round(255 * Math.min(1, a) * cov);
-      }
-    }
-
-    var mc = document.createElement('canvas'); mc.width = W; mc.height = H;
-    mc.getContext('2d').putImageData(mapImg, 0, 0);
-    var mapURL = mc.toDataURL('image/png');
-
-    shine.width = W; shine.height = H;
-    shine.getContext('2d').putImageData(shImg, 0, 0);
-
-    // Hand it to the browser.
-    lens.style.width = cssW + 'px'; lens.style.height = cssH + 'px';
-    // Whole pixels only. Half a pixel off and the mask lands between
-    // pixels, so a ring along every letter edge gets filtered twice.
-    lens.style.left = Math.round((innerWidth - cssW) / 2) + 'px';
-    // The word scrolls with the page over the fixed photo, so the glass
-    // moves across the blossoms. ?pin=1 keeps it in place instead.
-    lens.style.position = S.pin ? 'fixed' : 'absolute';
-    lens.style.top = Math.round(innerHeight * 0.52 - cssH / 2) + 'px';
-    lens.style.webkitMaskImage = lens.style.maskImage = 'url(' + maskURL + ')';
-    ['glass', 'glass-rgb'].forEach(function (id) {
-      var f = document.getElementById(id);
-      f.setAttribute('width', cssW); f.setAttribute('height', cssH);
+      if (worker) { worker.onmessage = function (e) { if (e.data.id === buildId) done(e.data.o, e.data.ms); }; worker.postMessage({ a: a, W: W, H: H, em: em, id: id }, [a.buffer]); }
+      else { var t = performance.now(), o = field(a, W, H, em); done(o, performance.now() - t); }
     });
-    ['glass-map', 'glass-map-rgb'].forEach(function (id) {
-      var im = document.getElementById(id);
-      im.setAttribute('href', mapURL);
-      im.setAttribute('width', cssW); im.setAttribute('height', cssH);
-    });
-    document.getElementById('glass-disp').setAttribute('scale', scale);
-    document.getElementById('disp-r').setAttribute('scale', scale * (1 - S.dispersion));
-    document.getElementById('disp-g').setAttribute('scale', scale);
-    document.getElementById('disp-b').setAttribute('scale', scale * (1 + S.dispersion));
-    applyMode();
-
-    LAST = { components: sx.length, noFoldPx: Math.round(noFold * 10) / 10, bendPx: Math.round(maxOff * 10) / 10, buildMs: Math.round(performance.now() - t0), mapW: W, mapH: H, cssW: cssW, cssH: cssH,
-      fontPx: Math.round(fontPx), font: faceLoaded ? S.font.split('/').pop() : 'fallback' };
-    stat.textContent = 'built in ' + LAST.buildMs + 'ms, map ' + W + 'x' + H + ', font ' + LAST.font;
-  }
-
-  function norm3(x, y, z) { var l = Math.sqrt(x * x + y * y + z * z); return [x / l, y / l, z / l]; }
-
-  function applyMode() {
-    var f = S.mode === 'off' ? 'none' : S.mode === 'rgb' ? 'url(#glass-rgb)' : 'url(#glass)';
-    lens.style.webkitBackdropFilter = lens.style.backdropFilter = f;
-    shine.style.display = S.mode === 'off' ? 'none' : 'block';
-  }
-
-  /* ── controls ─────────────────────────────────────────────────────── */
-  var timer = 0;
-  function later() { clearTimeout(timer); timer = setTimeout(function () { build(); }, 120); }
-  function bind(id, key, parse) {
-    var el = document.getElementById(id);
-    if (key in S) el.value = S[key];
-    el.addEventListener('input', function () { S[key] = parse(el.value); later(); });
-  }
-  bind('c-text', 'text', function (v) { return v || ' '; });
-  bind('c-bend', 'bend', parseFloat);
-  bind('c-round', 'round', parseFloat);
-  bind('c-shine', 'shine', parseFloat);
-  bind('c-disp', 'dispersion', parseFloat);
-  bind('c-zoom', 'zoom', parseFloat);
-  // The font reloads the page with the choice in the address, so a setting
-  // you like can be copied as a link.
-  var fontEl = document.getElementById('c-font');
-  fontEl.value = S.font;
-  fontEl.addEventListener('change', function () {
-    var p = new URLSearchParams(location.search);
-    p.set('font', fontEl.value);
-    location.search = p.toString();
   });
-  var modeEl = document.getElementById('c-mode');
-  modeEl.value = S.mode;
-  modeEl.addEventListener('change', function () { S.mode = modeEl.value; applyMode(); });
-  var tune = document.getElementById('tune');
-  document.getElementById('tune-btn').addEventListener('click', function () {
-    var open = tune.classList.toggle('open');
-    this.textContent = open ? 'Close' : 'Tune the glass';
-  });
-  addEventListener('resize', later);
+}
 
-  // For the bench and for checking: what was actually built.
-  window.GlassLive = {
-    report: function () { return Object.assign({ mode: S.mode, bend: S.bend, round: S.round }, LAST); },
-    set: function (k, v) { S[k] = v; if (k === 'mode') applyMode(); else build(); }
-  };
+/* ── the light ─────────────────────────────────────────────────────── */
+var VS = '#version 300 es\nvoid main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;gl_Position=vec4(q,0.,1.);}';
+var FS = `
+precision highp float;
+precision highp sampler2D;
+uniform sampler2D uF, uB;
+uniform vec2 uRes, uHalf, uCover, uJit;
+uniform mat3 uR;            // word to world
+uniform vec3 uCam;          // eye, in the word's own space
+uniform float uLod, uTexel, uMid;
+uniform float uTan, uDist, uGap, uH, uRr, uIor, uFringe, uFrost, uTint, uShine, uSeed, uShadow;
+uniform vec3 uAvg;
+out vec4 o;
 
-  fontReady().then(function () { build(); });
+// How far p is from the glass. Negative inside. g is the way to the nearest edge.
+float map(vec3 p, out vec3 f) {
+  f = textureLod(uF, vec2(p.x, -p.y) / (2. * uHalf) + .5, 0.).xyz;
+  float a = max(uRr - f.x, 0.), b = max(abs(p.z) - uH + uRr, 0.);
+  if (a + b <= 0.) return -min(f.x, uH - abs(p.z));
+  return sqrt(a * a + b * b) - uRr;
+}
+vec3 normal(vec3 p, vec3 f) {
+  float a = max(uRr - f.x, 0.), b = max(abs(p.z) - uH + uRr, 0.);
+  return normalize(vec3(-f.yz * a, sign(p.z) * b) + vec3(0., 0., 1e-5));
+}
+
+// The lights around the word. Two tall boxes, one above, dark in between.
+// The dark part matters: clear glass is mostly seen by its dark edges.
+float box(vec3 d, vec3 c, vec3 u, vec3 v, vec2 s, float e) {
+  float k = dot(d, c); if (k <= 0.) return 0.;
+  vec2 q = abs(vec2(dot(d, u), dot(d, v)) / k) - s;
+  return smoothstep(e, -e, max(q.x, q.y));
+}
+vec3 studio(vec3 d) {
+  float up = d.y * .5 + .5;
+  vec3 c = uAvg * mix(.10, .55, up * up) + .02;
+  c += 1.7 * box(d, normalize(vec3(-.97, .25, .3)), normalize(vec3(.3, 0., .97)), vec3(0., 1., 0.), vec2(.22, .7), .3);
+  c += 1.5 * box(d, normalize(vec3(.98, .05, .25)), normalize(vec3(-.25, 0., .98)), vec3(0., 1., 0.), vec2(.13, 1.1), .05);
+  c += 2.2 * box(d, normalize(vec3(.1, .96, .3)), vec3(1., 0., 0.), normalize(vec3(0., -.3, .96)), vec2(.85, .3), .1);
+  return c;
+}
+// What a line of light lands on once it is out: the picture behind the word,
+// or past its edges, the lights.
+vec2 where(vec3 p, vec3 d) { return p.xy + d.xy * ((-uGap - p.z) / min(d.z, -.03)); }
+vec3 land(vec3 p, vec3 d, float lod) {
+  if (d.z > -.03) return studio(d);
+  float t = (-uGap - p.z) / d.z;
+  vec3 h = p + d * t;
+  vec2 s = h.xy / ((uDist + uGap) * uTan * vec2(uRes.x / uRes.y, 1.));
+  s.x -= uMid;
+  float far = max(abs(s.x), abs(s.y));
+  vec3 c = textureLod(uB, vec2(s.x, -s.y) * uCover * .5 + .5, lod).rgb;
+  // The word's own soft shadow on the picture, lighter in the middle, where
+  // the glass lets the light through.
+  if (uShadow <= 0.) return mix(c, studio(d), smoothstep(1.15, 2.6, far));
+  vec3 L = normalize(vec3(-.35, .75, 1.));
+  vec3 q = h * uR, l = L * uR;             // v * M is the turn undone
+  vec2 k = (q - l * (q.z / l.z)).xy;
+  vec2 kk = abs(k) / uHalf;
+  if (max(kk.x, kk.y) < 1.) {
+    float dd = textureLod(uF, vec2(k.x, -k.y) / (2. * uHalf) + .5, 3.).x;
+    float in_ = smoothstep(-.05, .05, dd);
+    c *= 1. - uShadow * (in_ * .34 - smoothstep(.03, .14, dd) * .22);
+  }
+  return mix(c, studio(d), smoothstep(1.15, 2.6, far));
+}
+float fresnel(float c, float n) { float r = (1. - n) / (1. + n); r *= r; float k = 1. - c, k2 = k * k; return r + (1. - r) * k2 * k2 * k; }
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+
+// Follows one line of light until it leaves for good. Gives back what it
+// picked up on the way, how much is left of it, and where it is headed.
+struct Ray { vec3 col, thr, p, d, din, n; int end; };   // end: 0 missed the glass, 1 went through, 2 still inside
+Ray follow(vec3 ro, vec3 rd, float n) {
+  vec3 bnd = vec3(uHalf - .004, uH + .002), iv = 1. / rd, a = (-bnd - ro) * iv, b = (bnd - ro) * iv, lo = min(a, b), hi = max(a, b);
+  float tn = max(max(lo.x, lo.y), max(lo.z, 0.)), tf = min(hi.x, min(hi.y, hi.z));
+  if (tf <= tn) return Ray(vec3(0.), vec3(1.), ro, rd, rd, rd, 0);
+  vec3 p = ro + rd * tn, f, col = vec3(0.), thr = vec3(1.), pin = p, Nn = vec3(0.), din = rd;
+  bool in_ = false, first = true;
+  for (int e = 0; e < EVENTS; e++) {
+    bool gone = false;
+    for (int i = 0; i < STEPS; i++) {
+      float s = map(p, f); if (in_) s = -s;
+      if (s < .0004) break;
+      p += rd * max(s, .0005);
+      if (!in_ && any(greaterThan(abs(p) - bnd, vec3(.003)))) { gone = true; break; }
+    }
+    // Out of steps next to a surface counts as touching it. Out of steps in
+    // the open means it slid past.
+    if (gone) break;
+    if (!in_ && map(p, f) > .006) break;
+    vec3 N = normal(p, f);
+    if (!in_) {
+      float c = max(dot(-rd, N), 0.), k = fresnel(c, n);
+      if (first) { vec3 r = reflect(rd, N); col += thr * k * studio(uR * r) * uShine; first = false; }
+      thr *= 1. - k;
+#ifdef FULL
+      if (uFrost > 0.) { vec2 h = vec2(hash(gl_FragCoord.xy + uSeed), hash(gl_FragCoord.yx + uSeed * 1.7 + 9.)); float w = uFrost * .35 * sqrt(h.x); h.y *= 6.2832;
+        vec3 t1 = normalize(abs(N.y) < .9 ? cross(N, vec3(0., 1., 0.)) : cross(N, vec3(1., 0., 0.))); N = normalize(N + w * (cos(h.y) * t1 + sin(h.y) * cross(N, t1))); }
+#endif
+      rd = refract(rd, N, 1. / n); in_ = true; pin = p; p -= N * .0022;
+    } else {
+      thr *= exp(-distance(pin, p) * uTint * vec3(1.6, .55, .75)); pin = p;
+      vec3 r = refract(rd, -N, n);
+      if (dot(r, r) < .5) { rd = reflect(rd, -N); p -= N * .0022; }
+      else { din = rd; Nn = -N; rd = r; in_ = false; p += N * .0022; }
+    }
+  }
+  return Ray(col, thr, p, rd, din, Nn, in_ ? 2 : first ? 0 : 1);
+}
+vec3 finish(Ray r, float lod) {
+  vec3 d = uR * r.d;
+  return r.col + r.thr * (r.end == 2 && d.z > -.03 ? studio(d) : land(uR * r.p, d, r.end == 0 ? uLod : lod));
+}
+void main() {
+  vec2 s = (gl_FragCoord.xy + uJit) / uRes * 2. - 1.; s.x += uMid;
+  vec3 d = normalize(vec3(s.x * uTan * uRes.x / uRes.y, s.y * uTan, -1.)) * uR;
+  vec3 c;
+  // One path for all three colours, split only where it leaves the glass.
+  // Splitting them at every surface looks right on paper, but after a few
+  // bounces red, green and blue show three different places and the glass
+  // turns into a rainbow.
+  Ray r = follow(uCam, d, uIor);
+  vec3 out_ = uR * r.d;
+#ifdef FULL
+  float lod = uLod, j = fract(uSeed * .618034) - .5;
+#else
+  float busy = length(fwidth(out_)), j = 0.;
+  vec2 h = where(uR * r.p, out_) * uTexel;
+  float lod = clamp(.5 * log2(max(dot(dFdx(h), dFdx(h)), dot(dFdy(h), dFdy(h)))), uLod, uLod + 5.) + uFrost * 5.;
+#endif
+  c = finish(r, lod);
+  if (r.end == 1 && uFringe > 0. && out_.z < -.2) {
+    float k = uFringe * .6;
+    vec3 a = uR * refract(r.din, r.n, uIor + k * (j - 1.)), b = uR * refract(r.din, r.n, uIor + k * (j + 1.)), wp = uR * r.p;
+    if (a.z < -.2 && b.z < -.2) {
+      c.r = r.col.r + r.thr.r * land(wp, a, lod).r; c.b = r.col.b + r.thr.b * land(wp, b, lod).b;
+#ifdef FULL
+      c.g = r.col.g + r.thr.g * land(wp, uR * refract(r.din, r.n, uIor + k * j), lod).g;
+#endif
+    }
+  }
+#ifndef FULL
+  // Where neighbouring dots end up looking in very different directions, the
+  // glass is squeezing more into them than they can show. One line of light
+  // would pick one of those at random and sparkle, so those dots go toward
+  // the average of it all.
+  if (r.end > 0) c = mix(c, r.thr * (uAvg * .3 + .4 * textureLod(uB, vec2(.5), 20.).rgb) + min(r.col, vec3(.35)), smoothstep(.06, .5, busy) * .92);
+#endif
+  o = vec4(min(c, vec3(4.)), 1.);
+}`;
+var SHOW = '#version 300 es\nprecision highp float;uniform sampler2D uT;uniform vec2 uRes;out vec4 o;float h(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}void main(){vec3 c=texture(uT,gl_FragCoord.xy/uRes).rgb;c=mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055,step(.0031308,c));o=vec4(c+(h(gl_FragCoord.xy)-.5)/255.,1.);}';
+var par = gl.getExtension('KHR_parallel_shader_compile');
+function ready(p) { return p.ok || !par || gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR); }
+function program(fs) {
+  var p = gl.createProgram();
+  [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]].forEach(function (s) { var o = gl.createShader(s[0]); gl.shaderSource(o, s[1]); gl.compileShader(o); gl.attachShader(p, o); p.sh = o; });
+  gl.linkProgram(p); p.u = {};
+  return p;
+}
+function use(p) {
+  if (!p.ok) {
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getShaderInfoLog(p.sh) || gl.getProgramInfoLog(p));
+    for (var i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { var a = gl.getActiveUniform(p, i); p.u[a.name] = gl.getUniformLocation(p, a.name); }
+    p.ok = true;
+  }
+  gl.useProgram(p); return p.u;
+}
+var fast = program('#version 300 es\n#define EVENTS 7\n#define STEPS 30\n' + FS);
+var full = program('#version 300 es\n#define FULL\n#define EVENTS 9\n#define STEPS 60\n' + FS);
+var show = program(SHOW);
+gl.bindVertexArray(gl.createVertexArray());
+function tex(unit, min, wrap) { var t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, min); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap); return t; }
+var fieldTex = tex(0, gl.LINEAR_MIPMAP_LINEAR, gl.CLAMP_TO_EDGE), backTex = tex(1, gl.LINEAR_MIPMAP_LINEAR, gl.MIRRORED_REPEAT), sumTex = tex(2, gl.LINEAR, gl.CLAMP_TO_EDGE);
+var aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+if (aniso) { gl.activeTexture(gl.TEXTURE1); gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4); }
+var fb = gl.createFramebuffer(), sumW = 0, sumH = 0;
+
+/* ── the picture behind the word ───────────────────────────────────── */
+var back = { w: 1, h: 1, avg: [.5, .5, .5], video: null };
+function setBack(src, w, h) {
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, backTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.generateMipmap(gl.TEXTURE_2D);
+  back.w = w; back.h = h;
+}
+var dot = document.createElement('canvas'); dot.width = dot.height = 4; var dcx = dot.getContext('2d', { willReadFrequently: true });
+function average(src) { dcx.drawImage(src, 0, 0, 4, 4); var p = dcx.getImageData(0, 0, 4, 4).data, s = [0, 0, 0]; for (var i = 0; i < 64; i++) if (i % 4 < 3) s[i % 4] += Math.pow(p[i] / 255, 2.2) / 16; back.avg = s.map(function (v) { return .07 + v; }); }
+function drawn(kind, W, H) {
+  var c = document.createElement('canvas'); c.width = W; c.height = H; var g = c.getContext('2d'), k = Math.min(W, H) / 1000, x, y, i;
+  if (kind === 'type') {
+    g.fillStyle = '#e8451f'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff3e4';
+    var words = 'light goes in, bends, bounces around inside and comes out somewhere else'.split(' '), size = 74 * k, lh = size * .94; g.font = '700 ' + size + 'px "Helvetica Neue", Helvetica, Arial, sans-serif'; if ('letterSpacing' in g) g.letterSpacing = -size * .045 + 'px';
+    x = -size * .1; y = size * .72; i = 0; while (y < H + size) { var t = words[i++ % words.length] + ' '; g.fillText(t, x, y); x += g.measureText(t).width; if (x > W) { x = -size * .1; y += lh; if (y < H + size) { g.fillText(t, x - 0 , y); x += g.measureText(t).width; } } }
+  } else if (kind === 'lines') {
+    g.fillStyle = '#f3f1ea'; g.fillRect(0, 0, W, H); g.fillStyle = '#14151a';
+    var st = 46 * k; for (x = (W / 2) % st - st; x < W; x += st) g.fillRect(x, 0, st * .42, H);
+  } else {
+    var hz = H * .7, sx = W * .6, sy = H * .585, r = 88 * k, rnd = 7;
+    function R() { rnd = (rnd * 16807) % 2147483647; return rnd / 2147483647; }
+    var sky = g.createLinearGradient(0, 0, 0, hz); [[0, '#16224f'], [.35, '#4a4a92'], [.62, '#b0709f'], [.82, '#f2937a'], [1, '#ffc98a']].forEach(function (s) { sky.addColorStop(s[0], s[1]); });
+    g.fillStyle = sky; g.fillRect(0, 0, W, hz);
+    var glow = g.createRadialGradient(sx, sy, 0, sx, sy, W * .62); for (i = 0; i <= 12; i++) { x = i / 12; glow.addColorStop(x, 'rgba(255,' + Math.round(232 - 50 * x) + ',' + Math.round(180 - 60 * x) + ',' + (.85 * Math.pow(1 - x, 3.2)).toFixed(3) + ')'); }
+    g.fillStyle = glow; g.fillRect(0, 0, W, hz); g.fillStyle = '#fff4d6'; g.beginPath(); g.arc(sx, sy, r, 0, 7); g.fill();
+    var sea = g.createLinearGradient(0, hz, 0, H); [[0, '#c9807f'], [.12, '#7a5c86'], [.5, '#2f3a6e'], [1, '#101a3c']].forEach(function (s) { sea.addColorStop(s[0], s[1]); });
+    g.fillStyle = sea; g.fillRect(0, hz, W, H - hz);
+    // The sun on the water: many short soft strokes, longer and wider toward you
+    for (i = 0; i < 520; i++) {
+      var d = Math.pow(R(), 1.5), sp = r * (.55 + d * 1.5), off = (R() + R() + R() - 1.5) * sp, len = (10 + 60 * d) * (.4 + R()) * k; y = hz + d * (H - hz);
+      g.fillStyle = 'rgba(255,' + Math.round(222 - 40 * d) + ',' + Math.round(172 - 40 * d) + ',' + (.5 * (1 - Math.abs(off) / sp / 1.5) * (1 - d * .75)).toFixed(3) + ')';
+      g.beginPath(); g.ellipse(sx + off, y, len, (1 + 3.4 * d) * k, 0, 0, 7); g.fill();
+    }
+  }
+  return c;
+}
+var pics = {}, BACKS = [['type', 'Type'], ['sea', 'Sunset'], ['photo', 'Flowers'], ['lines', 'Lines']];
+function chooseBack(k) {
+  S.back = k; if (back.video) { back.video.pause(); back.video = null; }
+  document.querySelectorAll('.sw').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.k === k); });
+  if (k === 'photo') { var im = new Image(); im.src = 'blossom.jpg'; return im.decode().then(function () { if (S.back === k) { setBack(im, im.width, im.height); average(im); wake(); } }); }
+  if (k === 'own') return Promise.resolve();
+  var pr = Math.min(devicePixelRatio || 1, 2), W = Math.min(2560, Math.round(innerWidth * pr)), H = Math.round(W * innerHeight / innerWidth); if (H > 2560) { W = Math.round(W * 2560 / H); H = 2560; }
+  var c = drawn(k, W, H); setBack(c, W, H); average(c); wake(); return Promise.resolve();
+}
+function ownFile(f) {
+  if (!f) return; var url = URL.createObjectURL(f);
+  if (/^video/.test(f.type)) {
+    var v = document.createElement('video'); v.muted = v.loop = v.playsInline = true; v.src = url;
+    v.play().then(function () { chooseBack('own'); back.video = v; average(v); wake(); }, function () { alert('This browser can\'t play that video.'); });
+  } else {
+    var im = new Image(); im.src = url; im.decode().then(function () {
+      var k = Math.min(1, 2560 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      chooseBack('own'); setBack(c, c.width, c.height); average(c); wake(); }, function () { alert('That file isn\'t a picture this browser can open.'); });
+  }
+}
+
+/* ── drawing ───────────────────────────────────────────────────────── */
+var view = { yaw: S.yaw, pitch: S.pitch, vy: 0, vp: 0, t: 0 }, held = false, raf = 0, still = 0, scale = 1, last = 0, slow = 0, quick = 0, lastMove = 0, flip = false, moved = false;
+var STILL = Math.round(num('samples', 32)), PR = 1, LOCK = num('lock', 0);   // lock=1 holds the full number of pixels, for measuring
+function wake() { still = 0; if (!raf) { last = 0; raf = requestAnimationFrame(frame); } }
+function cam() {
+  var a = view.yaw * Math.PI / 180, b = view.pitch * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+  // column by column, turn around the upright axis first, then tip
+  var R = [ca, sa * sb, -sa * cb, 0, cb, sb, sa, -ca * sb, ca * cb], tan = Math.tan(S.persp * Math.PI / 360), asp = cv.width / cv.height;
+  // Where the edges of the word land on screen, from distance d. With strong
+  // perspective the near end is a lot bigger than the far end, so the middle
+  // of the word isn't the middle of what you see.
+  function edges(ya, pa, d) {
+    var x0 = 1e9, x1 = -1e9, y1 = 0;
+    for (var i = 0; i < 8; i++) {
+      var X = shape.w / 2 * (i & 1 ? 1 : -1), Y = shape.h / 2 * (i & 2 ? 1 : -1), Z = S.depth / 2 * (i & 4 ? 1 : -1), z1 = Z * Math.cos(ya) - X * Math.sin(ya);
+      var far = Math.max(.15, d - Y * Math.sin(pa) - z1 * Math.cos(pa)) * tan, wx = (X * Math.cos(ya) + Z * Math.sin(ya)) / far / asp;
+      x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); y1 = Math.max(y1, Math.abs(Y * Math.cos(pa) - z1 * Math.sin(pa)) / far);
+    }
+    return [x0, x1, y1];
+  }
+  // Step back until the whole word fits, seen from the angle it opens at.
+  var lo = .2, hi = 60, ya = START.yaw * Math.PI / 180, pa = START.pitch * Math.PI / 180;
+  for (var n = 0; n < 22; n++) { var m = (lo + hi) / 2, e = edges(ya, pa, m); if ((e[1] - e[0]) / 2 > (asp < 1 ? .9 : .78) || e[2] > .62) lo = m; else hi = m; }
+  var dist = hi / S.zoom, now = edges(a, b, dist), mid = Math.max(-.6, Math.min(.6, (now[0] + now[1]) / 2));
+  return { R: R, mid: mid, tan: tan, dist: dist, eye: [R[2] * dist, R[5] * dist, R[8] * dist] };
+}
+function trace(P, W, H, jx, jy, seed) {
+  var u = use(P), c = cam();
+  gl.uniform1i(u.uF, 0); gl.uniform1i(u.uB, 1); gl.uniform2f(u.uRes, W, H); gl.uniform2f(u.uHalf, shape.hx, shape.hy);
+  var va = W / H, ia = back.w / back.h; gl.uniform2f(u.uCover, va > ia ? 1 : va / ia, va > ia ? ia / va : 1);
+  gl.uniformMatrix3fv(u.uR, false, c.R); gl.uniform3f(u.uCam, c.eye[0], c.eye[1], c.eye[2]);
+  gl.uniform1f(u.uTan, c.tan); gl.uniform1f(u.uMid, c.mid); gl.uniform1f(u.uDist, c.dist);
+  // picture dots per screen dot, and per unit of distance at the picture
+  var gapNow = S.gap + shape.w * .3 * Math.abs(Math.sin(view.yaw * Math.PI / 180)), dots = back.h * (va > ia ? ia / va : 1);
+  gl.uniform1f(u.uLod, Math.max(0, Math.log2(dots / H))); gl.uniform1f(u.uTexel, dots / (2 * (c.dist + gapNow) * c.tan)); gl.uniform1f(u.uGap, gapNow);
+  gl.uniform1f(u.uH, S.depth / 2); gl.uniform1f(u.uRr, Math.max(.004, Math.min(S.round, S.depth / 2)));
+  gl.uniform1f(u.uIor, S.ior); gl.uniform1f(u.uFringe, S.fringe); gl.uniform1f(u.uFrost, S.frost); gl.uniform1f(u.uTint, S.tint); gl.uniform1f(u.uShine, S.shine); gl.uniform1f(u.uShadow, S.shadow >= 0 ? S.shadow : S.back === 'type' || S.back === 'lines' ? 1 : 0); gl.uniform3fv(u.uAvg, back.avg);
+  // On a phone the panel covers the lower half, so the word moves up.
+  if (u.uJit) gl.uniform2f(u.uJit, jx, jy - (panel && innerWidth <= 640 && panel.classList.contains('open') ? H * .2 : 0)); if (u.uSeed) gl.uniform1f(u.uSeed, seed);
+  gl.viewport(0, 0, W, H); gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+function target(W, H) {
+  if (W === sumW && H === sumH) return false; sumW = W; sumH = H; gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, sumTex);
+  if (canHalf) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sumTex, 0); return true;
+}
+function halton(i, b) { var f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; }
+function present() { gl.bindFramebuffer(gl.FRAMEBUFFER, null); var u = use(show); gl.uniform1i(u.uT, 2); gl.uniform2f(u.uRes, cv.width, cv.height); gl.viewport(0, 0, cv.width, cv.height); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+function frame(now) {
+  raf = 0; if (!shape) return;
+  // The graphics chip prepares its programs in the background. Asking too early would freeze the page.
+  if (!ready(fast) || !ready(show)) { raf = requestAnimationFrame(frame); return; }
+  var dt = last ? Math.min(100, now - last) : 16.7, moving = false; last = now;
+  if (held) moving = true;
+  else if (intro >= 0) {
+    // Swings into place once, so you can see it's a solid thing you can turn.
+    intro += dt / 1900; if (intro >= 1) { intro = -1; view.yaw = S.yaw; view.pitch = S.pitch; hint(); }
+    else { var q = 1 - intro; q = q * q * q; view.yaw = S.yaw + 58 * q; view.pitch = S.pitch - 5 * q; }
+    moving = true;
+  }
+  else if (S.turn) { view.t += dt / 1000; view.yaw = S.yaw + Math.sin(view.t * .55) * 34; view.pitch = S.pitch + Math.sin(view.t * .37) * 7; moving = true; }
+  else if (Math.abs(view.vy) + Math.abs(view.vp) > .004) {
+    var k = Math.exp(-dt / 320); view.yaw += view.vy * dt; view.pitch = Math.max(-80, Math.min(80, view.pitch + view.vp * dt)); view.vy *= k; view.vp *= k; S.yaw = view.yaw; S.pitch = view.pitch; moving = true; sync();
+  }
+  if (back.video) { if (back.video.readyState > 1) setBack(back.video, back.video.videoWidth, back.video.videoHeight); moving = true; }
+  if (now - lastMove < 140 || !ready(full)) moving = true;
+  gl.disable(gl.BLEND);
+  if (moving) {
+    // Too slow for the screen: fewer pixels while it moves. Full size again
+    // the moment it stops.
+    if (dt > 21) { slow++; quick = 0; } else { quick++; if (quick > 20) slow = 0; }
+    if (LOCK) scale = LOCK; else if (slow > 4 && scale > .36) { scale = Math.max(.35, scale * .84); slow = 0; } else if (quick > 150 && scale < 1) { scale = Math.min(1, scale * 1.1); quick = 0; }
+    var W = Math.max(2, Math.round(cv.width * scale)), H = Math.max(2, Math.round(cv.height * scale));
+    var fresh = target(W, H); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    // Each frame looks from a hair to one side and mixes with the one before,
+    // which smooths the edges without tracing anything twice.
+    flip = !flip; if (!fresh && moved) { gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, .6); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); }
+    trace(fast, W, H, flip ? .25 : -.25, flip ? -.25 : .25, 0); gl.disable(gl.BLEND); present(); still = 0; moved = true;
+  } else {
+    target(cv.width, cv.height); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    if (still) { gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, 1 / (still + 1)); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); }
+    trace(full, cv.width, cv.height, halton(still + 1, 2) - .5, halton(still + 1, 3) - .5, still + 1); gl.disable(gl.BLEND); present(); still++; moved = false;
+  }
+  info.scale = Math.round(scale * 100) / 100; info.frames = (info.frames || 0) + 1;
+  if (moving || still < STILL) raf = requestAnimationFrame(frame); else info.settled = true;
+}
+function size() {
+  PR = Math.min(devicePixelRatio || 1, 2); var w = Math.round(innerWidth * PR), h = Math.round(innerHeight * PR);
+  if (w === cv.width && h === cv.height) return; cv.width = w; cv.height = h;
+  if (S.back !== 'photo' && S.back !== 'own') chooseBack(S.back); wake();
+}
+
+addEventListener('keydown', function () { document.documentElement.classList.add('keys'); });
+addEventListener('pointerdown', function () { document.documentElement.classList.remove('keys'); }, true);
+
+/* ── opening ───────────────────────────────────────────────────────── */
+var intro = S.turn || Q.get('intro') === '0' || matchMedia('(prefers-reduced-motion: reduce)').matches ? -1 : 0, hinted = false;
+function hint() {
+  if (hinted) return; hinted = true; var h = $('hint');
+  h.textContent = matchMedia('(pointer: coarse)').matches ? 'Drag to turn, pinch to zoom' : 'Drag to turn, scroll to zoom';
+  h.classList.add('on'); setTimeout(unhint, 4500);
+}
+function unhint() { hinted = true; $('hint').classList.remove('on'); }
+
+/* ── turning it ────────────────────────────────────────────────────── */
+var pts = new Map(), pinch = 0;
+cv.addEventListener('pointerdown', function (e) { cv.setPointerCapture(e.pointerId); intro = -1; unhint(); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp }); if (S.turn) { S.turn = false; } S.yaw = view.yaw; S.pitch = view.pitch; held = true; view.vy = view.vp = 0; cv.classList.add('held'); sync(); wake(); });
+cv.addEventListener('pointermove', function (e) {
+  var p = pts.get(e.pointerId); if (!p) return; var dx = e.clientX - p.x, dy = e.clientY - p.y, dt = Math.max(1, e.timeStamp - p.t);
+  if (pts.size === 2) { p.x = e.clientX; p.y = e.clientY; var a = Array.from(pts.values()), d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); if (pinch) S.zoom = Math.max(.4, Math.min(4, S.zoom * d / pinch)); pinch = d; sync(); return wake(); }
+  view.yaw += dx * .32; view.pitch = Math.max(-80, Math.min(80, view.pitch + dy * .32)); view.vy = view.vy * .6 + dx * .32 / dt * .4; view.vp = view.vp * .6 + dy * .32 / dt * .4;
+  p.x = e.clientX; p.y = e.clientY; p.t = e.timeStamp; S.yaw = view.yaw; S.pitch = view.pitch; sync(); wake();
+});
+function up(e) { if (!pts.delete(e.pointerId)) return; pinch = 0; if (!pts.size) { held = false; cv.classList.remove('held'); lastMove = performance.now(); wake(); } }
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('wheel', function (e) { e.preventDefault(); S.zoom = Math.max(.4, Math.min(4, S.zoom * Math.exp(-e.deltaY * .0016))); unhint(); lastMove = performance.now(); sync(); wake(); }, { passive: false });
+cv.addEventListener('keydown', function (e) { var k = { ArrowLeft: [-6, 0], ArrowRight: [6, 0], ArrowUp: [0, -6], ArrowDown: [0, 6] }[e.key]; if (!k) return; e.preventDefault(); S.turn = false; intro = -1; unhint(); S.yaw = view.yaw += k[0]; S.pitch = view.pitch = Math.max(-80, Math.min(80, view.pitch + k[1])); sync(); wake(); });
+
+/* ── controls ──────────────────────────────────────────────────────── */
+var SL = [['depth', 'Thickness', .08, .9, .01], ['round', 'Round edges', .01, .25, .005], ['ior', 'Bending', 1, 2.4, .01], ['fringe', 'Colour split', 0, .12, .002], ['frost', 'Frosted', 0, 1, .01], ['tint', 'Tint', 0, 2, .01], ['shine', 'Reflections', 0, 2, .01], ['shadow', 'Shadow', 0, 1.5, .01], ['gap', 'Distance to the picture', .3, 4, .05], ['yaw', 'Turn', -180, 180, 1], ['pitch', 'Tilt', -80, 80, 1], ['zoom', 'Zoom', .4, 4, .01], ['persp', 'Perspective', 6, 90, 1]];
+var panel = $('panel'), els = {};
+panel.innerHTML = '<label>Font<select id="font">' + FONTS.map(function (f) { return '<option value="fonts/' + f[1] + '.woff2">' + f[0] + '</option>'; }).join('') + '</select></label>' + SL.map(function (s) { return '<label>' + s[1] + '<output></output><input type="range" id="s-' + s[0] + '" min="' + s[2] + '" max="' + s[3] + '" step="' + s[4] + '"></label>'; }).join('') + '<div class="row"><button class="btn" id="turn" type="button">Turn by itself</button><button class="btn" id="reset" type="button">Reset</button></div><small id="stat"></small>';
+SL.forEach(function (s) { var i = $('s-' + s[0]); els[s[0]] = i; i.addEventListener('input', function () { S[s[0]] = +i.value; if (s[0] === 'yaw' || s[0] === 'pitch') { S.turn = false; intro = -1; view.yaw = S.yaw; view.pitch = S.pitch; view.vy = view.vp = 0; } lastMove = performance.now(); sync(); wake(); }); });
+function sync() {
+  if (!panel.classList.contains('open')) return;
+  SL.forEach(function (s) { var v = S[s[0]]; if (s[0] === 'shadow' && v < 0) v = S.back === 'type' || S.back === 'lines' ? 1 : 0; if (s[0] === 'yaw') v = ((v + 180) % 360 + 360) % 360 - 180; els[s[0]].value = v; els[s[0]].previousElementSibling.textContent = s[4] >= 1 ? Math.round(v) + '°' : (+v).toFixed(2); });
+  $('turn').setAttribute('aria-pressed', S.turn); $('font').value = S.font;
+  $('stat').textContent = 'Shape built in ' + info.buildMs + ' ms, drawing at ' + Math.round((info.scale || 1) * 100) + '% while moving';
+}
+$('font').addEventListener('change', function () { S.font = this.value; build(); });
+$('turn').addEventListener('click', function () { S.turn = !S.turn; view.t = 0; intro = -1; if (S.turn) { S.yaw = view.yaw; S.pitch = view.pitch; } sync(); wake(); });
+$('reset').addEventListener('click', function () { var t = S.text, f = S.font, b = S.back; Object.assign(S, START, { text: t, font: f, back: b }); view.yaw = S.yaw; view.pitch = S.pitch; view.t = 0; sync(); wake(); });
+$('open').addEventListener('click', function () { var o = panel.classList.toggle('open'); this.setAttribute('aria-expanded', o); sync(); wake(); });
+$('text').value = S.text; var tt = 0; $('text').addEventListener('input', function () { S.text = this.value; clearTimeout(tt); tt = setTimeout(build, 60); });
+$('own').addEventListener('click', function () { $('file').click(); }); $('file').addEventListener('change', function () { ownFile(this.files[0]); this.value = ''; });
+addEventListener('dragover', function (e) { e.preventDefault(); }); addEventListener('drop', function (e) { e.preventDefault(); ownFile(e.dataTransfer.files[0]); });
+$('swatches').innerHTML = BACKS.map(function (b) { return '<button class="sw" type="button" data-k="' + b[0] + '" aria-label="' + b[1] + ' behind the word" title="' + b[1] + '"></button>'; }).join('');
+document.querySelectorAll('.sw').forEach(function (b) { b.style.backgroundImage = 'url(' + (b.dataset.k === 'photo' ? 'blossom.jpg' : drawn(b.dataset.k, 80, 80).toDataURL()) + ')'; b.addEventListener('click', function () { chooseBack(b.dataset.k); }); });
+addEventListener('resize', size);
+document.addEventListener('visibilitychange', function () { last = 0; });
+
+window.Glass = { set: function (k, v) { S[k] = v; if (k === 'yaw' || k === 'pitch') { S.turn = false; intro = -1; view[k] = v; } if (k === 'text' || k === 'font') return build(); if (k === 'back') return chooseBack(v); lastMove = -1e9; wake(); }, report: function () { return Object.assign({}, S, info, { still: still, half: canHalf }); }, wake: wake };
+size(); chooseBack(S.back); build();
 })();
 </script>
 </body>
