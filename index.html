@@ -199,7 +199,7 @@ uniform sampler2D uF, uB;
 uniform vec2 uRes, uHalf, uCover, uJit;
 uniform mat3 uR;            // word to world
 uniform vec3 uCam;          // eye, in the word's own space
-uniform float uLod, uTexel, uMid;
+uniform float uLod, uTexel;
 uniform float uTan, uDist, uGap, uH, uRr, uIor, uFringe, uFrost, uTint, uShine, uSeed, uShadow;
 uniform vec3 uAvg;
 out vec4 o;
@@ -239,7 +239,6 @@ vec3 land(vec3 p, vec3 d, float lod) {
   float t = (-uGap - p.z) / d.z;
   vec3 h = p + d * t;
   vec2 s = h.xy / ((uDist + uGap) * uTan * vec2(uRes.x / uRes.y, 1.));
-  s.x -= uMid;
   float far = max(abs(s.x), abs(s.y));
   vec3 c = textureLod(uB, vec2(s.x, -s.y) * uCover * .5 + .5, lod).rgb;
   // The word's own soft shadow on the picture, lighter in the middle, where
@@ -304,7 +303,7 @@ vec3 finish(Ray r, float lod) {
   return r.col + r.thr * (r.end == 2 && d.z > -.03 ? studio(d) : land(uR * r.p, d, r.end == 0 ? uLod : lod));
 }
 void main() {
-  vec2 s = (gl_FragCoord.xy + uJit) / uRes * 2. - 1.; s.x += uMid;
+  vec2 s = (gl_FragCoord.xy + uJit) / uRes * 2. - 1.;
   vec3 d = normalize(vec3(s.x * uTan * uRes.x / uRes.y, s.y * uTan, -1.)) * uR;
   vec3 c;
   // One path for all three colours, split only where it leaves the glass.
@@ -425,39 +424,37 @@ function ownFile(f) {
 }
 
 /* ── drawing ───────────────────────────────────────────────────────── */
-var view = { yaw: S.yaw, pitch: S.pitch, vy: 0, vp: 0, t: 0 }, held = false, raf = 0, still = 0, scale = 1, last = 0, slow = 0, quick = 0, lastMove = 0, flip = false, moved = false;
+var view = { yaw: S.yaw, pitch: S.pitch, t: 0 }, held = false, raf = 0, still = 0, scale = 1, last = 0, slow = 0, quick = 0, lastMove = 0, flip = false, moved = false;
 var STILL = Math.round(num('samples', 32)), PR = 1, LOCK = num('lock', 0);   // lock=1 holds the full number of pixels, for measuring
 function wake() { still = 0; if (!raf) { last = 0; raf = requestAnimationFrame(frame); } }
 function cam() {
   var a = view.yaw * Math.PI / 180, b = view.pitch * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
   // column by column, turn around the upright axis first, then tip
   var R = [ca, sa * sb, -sa * cb, 0, cb, sb, sa, -ca * sb, ca * cb], tan = Math.tan(S.persp * Math.PI / 360), asp = cv.width / cv.height;
-  // Where the edges of the word land on screen, from distance d. With strong
-  // perspective the near end is a lot bigger than the far end, so the middle
-  // of the word isn't the middle of what you see.
-  function edges(ya, pa, d) {
-    var x0 = 1e9, x1 = -1e9, y1 = 0;
-    for (var i = 0; i < 8; i++) {
-      var X = shape.w / 2 * (i & 1 ? 1 : -1), Y = shape.h / 2 * (i & 2 ? 1 : -1), Z = S.depth / 2 * (i & 4 ? 1 : -1), z1 = Z * Math.cos(ya) - X * Math.sin(ya);
-      var far = Math.max(.15, d - Y * Math.sin(pa) - z1 * Math.cos(pa)) * tan, wx = (X * Math.cos(ya) + Z * Math.sin(ya)) / far / asp;
-      x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); y1 = Math.max(y1, Math.abs(Y * Math.cos(pa) - z1 * Math.sin(pa)) / far);
-    }
-    return [x0, x1, y1];
+  // The word turns around its own middle, and its middle is always the middle
+  // of the screen. All that's worked out here is how far back to stand so the
+  // whole word fits, seen from the angle it opens at. It doesn't change while
+  // it turns: that made it slide around instead of turning on the spot.
+  var ya = START.yaw * Math.PI / 180, pa = START.pitch * Math.PI / 180, dist = 0, fx = (asp < 1 ? .88 : .84) * asp * tan, fy = .66 * tan;
+  for (var i = 0; i < 8; i++) {
+    var X = shape.w / 2 * (i & 1 ? 1 : -1), Y = shape.h / 2 * (i & 2 ? 1 : -1), Z = S.depth / 2 * (i & 4 ? 1 : -1), z1 = Z * Math.cos(ya) - X * Math.sin(ya);
+    var wx = X * Math.cos(ya) + Z * Math.sin(ya), wy = Y * Math.cos(pa) - z1 * Math.sin(pa), wz = Y * Math.sin(pa) + z1 * Math.cos(pa);
+    dist = Math.max(dist, wz + Math.abs(wx) / fx, wz + Math.abs(wy) / fy);
   }
-  // Step back until the whole word fits, seen from the angle it opens at.
-  var lo = .2, hi = 60, ya = START.yaw * Math.PI / 180, pa = START.pitch * Math.PI / 180;
-  for (var n = 0; n < 22; n++) { var m = (lo + hi) / 2, e = edges(ya, pa, m); if ((e[1] - e[0]) / 2 > (asp < 1 ? .9 : .78) || e[2] > .62) lo = m; else hi = m; }
-  var dist = hi / S.zoom, now = edges(a, b, dist), mid = Math.max(-.6, Math.min(.6, (now[0] + now[1]) / 2));
-  return { R: R, mid: mid, tan: tan, dist: dist, eye: [R[2] * dist, R[5] * dist, R[8] * dist] };
+  dist /= S.zoom;
+  // Zoomed in far, the eye would end up inside the glass when the word turns
+  // its end to you. From there on it zooms like a camera lens instead.
+  var near = Math.hypot(shape.w, shape.h) * .56; if (dist < near) { tan *= dist / near; dist = near; }
+  return { R: R, tan: tan, dist: dist, eye: [R[2] * dist, R[5] * dist, R[8] * dist] };
 }
 function trace(P, W, H, jx, jy, seed) {
   var u = use(P), c = cam();
   gl.uniform1i(u.uF, 0); gl.uniform1i(u.uB, 1); gl.uniform2f(u.uRes, W, H); gl.uniform2f(u.uHalf, shape.hx, shape.hy);
   var va = W / H, ia = back.w / back.h; gl.uniform2f(u.uCover, va > ia ? 1 : va / ia, va > ia ? ia / va : 1);
   gl.uniformMatrix3fv(u.uR, false, c.R); gl.uniform3f(u.uCam, c.eye[0], c.eye[1], c.eye[2]);
-  gl.uniform1f(u.uTan, c.tan); gl.uniform1f(u.uMid, c.mid); gl.uniform1f(u.uDist, c.dist);
+  gl.uniform1f(u.uTan, c.tan); gl.uniform1f(u.uDist, c.dist);
   // picture dots per screen dot, and per unit of distance at the picture
-  var gapNow = S.gap + shape.w * .3 * Math.abs(Math.sin(view.yaw * Math.PI / 180)), dots = back.h * (va > ia ? ia / va : 1);
+  var gapNow = S.gap + shape.w * .3 * Math.pow(Math.sin(view.yaw * Math.PI / 180), 2), dots = back.h * (va > ia ? ia / va : 1);
   gl.uniform1f(u.uLod, Math.max(0, Math.log2(dots / H))); gl.uniform1f(u.uTexel, dots / (2 * (c.dist + gapNow) * c.tan)); gl.uniform1f(u.uGap, gapNow);
   gl.uniform1f(u.uH, S.depth / 2); gl.uniform1f(u.uRr, Math.max(.004, Math.min(S.round, S.depth / 2)));
   gl.uniform1f(u.uIor, S.ior); gl.uniform1f(u.uFringe, S.fringe); gl.uniform1f(u.uFrost, S.frost); gl.uniform1f(u.uTint, S.tint); gl.uniform1f(u.uShine, S.shine); gl.uniform1f(u.uShadow, S.shadow >= 0 ? S.shadow : S.back === 'type' || S.back === 'lines' ? 1 : 0); gl.uniform3fv(u.uAvg, back.avg);
@@ -479,15 +476,13 @@ function frame(now) {
   var dt = last ? Math.min(100, now - last) : 16.7, moving = false; last = now;
   if (held) moving = true;
   else if (intro >= 0) {
-    // Swings into place once, so you can see it's a solid thing you can turn.
-    intro += dt / 1900; if (intro >= 1) { intro = -1; view.yaw = S.yaw; view.pitch = S.pitch; hint(); }
-    else { var q = 1 - intro; q = q * q * q; view.yaw = S.yaw + 58 * q; view.pitch = S.pitch - 5 * q; }
-    moving = true;
+    // Opens standing still. Then one slow turn to the side and back, on one
+    // axis, so you can see it's solid and that it turns.
+    intro += dt / 1000; var q = (intro - .7) / 2.6;
+    if (q >= 1) { intro = -1; view.yaw = S.yaw; } else if (q > 0) { view.yaw = S.yaw + 26 * (.5 - .5 * Math.cos(q * 2 * Math.PI)); hint(); }
+    if (q > 0) moving = true;
   }
-  else if (S.turn) { view.t += dt / 1000; view.yaw = S.yaw + Math.sin(view.t * .55) * 34; view.pitch = S.pitch + Math.sin(view.t * .37) * 7; moving = true; }
-  else if (Math.abs(view.vy) + Math.abs(view.vp) > .004) {
-    var k = Math.exp(-dt / 320); view.yaw += view.vy * dt; view.pitch = Math.max(-80, Math.min(80, view.pitch + view.vp * dt)); view.vy *= k; view.vp *= k; S.yaw = view.yaw; S.pitch = view.pitch; moving = true; sync();
-  }
+  else if (S.turn) { view.t += dt / 1000; view.yaw = S.yaw + Math.sin(view.t * .55) * 34; moving = true; }
   if (back.video) { if (back.video.readyState > 1) setBack(back.video, back.video.videoWidth, back.video.videoHeight); moving = true; }
   if (now - lastMove < 140 || !ready(full)) moving = true;
   gl.disable(gl.BLEND);
@@ -508,7 +503,7 @@ function frame(now) {
     trace(full, cv.width, cv.height, halton(still + 1, 2) - .5, halton(still + 1, 3) - .5, still + 1); gl.disable(gl.BLEND); present(); still++; moved = false;
   }
   info.scale = Math.round(scale * 100) / 100; info.frames = (info.frames || 0) + 1;
-  if (moving || still < STILL) raf = requestAnimationFrame(frame); else info.settled = true;
+  if (moving || still < STILL || intro >= 0) raf = requestAnimationFrame(frame); else info.settled = true;
 }
 function size() {
   PR = Math.min(devicePixelRatio || 1, 2); var w = Math.round(innerWidth * PR), h = Math.round(innerHeight * PR);
@@ -530,23 +525,24 @@ function unhint() { hinted = true; $('hint').classList.remove('on'); }
 
 /* ── turning it ────────────────────────────────────────────────────── */
 var pts = new Map(), pinch = 0;
-cv.addEventListener('pointerdown', function (e) { cv.setPointerCapture(e.pointerId); intro = -1; unhint(); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp }); if (S.turn) { S.turn = false; } S.yaw = view.yaw; S.pitch = view.pitch; held = true; view.vy = view.vp = 0; cv.classList.add('held'); sync(); wake(); });
+cv.addEventListener('pointerdown', function (e) { cv.setPointerCapture(e.pointerId); intro = -1; unhint(); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (S.turn) { S.turn = false; } S.yaw = view.yaw; S.pitch = view.pitch; held = true; cv.classList.add('held'); sync(); wake(); });
 cv.addEventListener('pointermove', function (e) {
-  var p = pts.get(e.pointerId); if (!p) return; var dx = e.clientX - p.x, dy = e.clientY - p.y, dt = Math.max(1, e.timeStamp - p.t);
+  var p = pts.get(e.pointerId); if (!p) return; var dx = e.clientX - p.x, dy = e.clientY - p.y;
   if (pts.size === 2) { p.x = e.clientX; p.y = e.clientY; var a = Array.from(pts.values()), d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); if (pinch) S.zoom = Math.max(.4, Math.min(4, S.zoom * d / pinch)); pinch = d; sync(); return wake(); }
-  view.yaw += dx * .32; view.pitch = Math.max(-80, Math.min(80, view.pitch + dy * .32)); view.vy = view.vy * .6 + dx * .32 / dt * .4; view.vp = view.vp * .6 + dy * .32 / dt * .4;
-  p.x = e.clientX; p.y = e.clientY; p.t = e.timeStamp; S.yaw = view.yaw; S.pitch = view.pitch; sync(); wake();
+  view.yaw += dx * .4; view.pitch = Math.max(-89, Math.min(89, view.pitch + dy * .4));
+  p.x = e.clientX; p.y = e.clientY; S.yaw = view.yaw; S.pitch = view.pitch; sync(); wake();
 });
 function up(e) { if (!pts.delete(e.pointerId)) return; pinch = 0; if (!pts.size) { held = false; cv.classList.remove('held'); lastMove = performance.now(); wake(); } }
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', function (e) { e.preventDefault(); S.zoom = Math.max(.4, Math.min(4, S.zoom * Math.exp(-e.deltaY * .0016))); unhint(); lastMove = performance.now(); sync(); wake(); }, { passive: false });
-cv.addEventListener('keydown', function (e) { var k = { ArrowLeft: [-6, 0], ArrowRight: [6, 0], ArrowUp: [0, -6], ArrowDown: [0, 6] }[e.key]; if (!k) return; e.preventDefault(); S.turn = false; intro = -1; unhint(); S.yaw = view.yaw += k[0]; S.pitch = view.pitch = Math.max(-80, Math.min(80, view.pitch + k[1])); sync(); wake(); });
+cv.addEventListener('dblclick', function () { S.yaw = view.yaw = START.yaw; S.pitch = view.pitch = START.pitch; S.zoom = START.zoom; sync(); wake(); });
+cv.addEventListener('keydown', function (e) { var k = { ArrowLeft: [-6, 0], ArrowRight: [6, 0], ArrowUp: [0, -6], ArrowDown: [0, 6] }[e.key]; if (!k) return; e.preventDefault(); S.turn = false; intro = -1; unhint(); S.yaw = view.yaw += k[0]; S.pitch = view.pitch = Math.max(-89, Math.min(89, view.pitch + k[1])); sync(); wake(); });
 
 /* ── controls ──────────────────────────────────────────────────────── */
-var SL = [['depth', 'Thickness', .08, .9, .01], ['round', 'Round edges', .01, .25, .005], ['ior', 'Bending', 1, 2.4, .01], ['fringe', 'Colour split', 0, .12, .002], ['frost', 'Frosted', 0, 1, .01], ['tint', 'Tint', 0, 2, .01], ['shine', 'Reflections', 0, 2, .01], ['shadow', 'Shadow', 0, 1.5, .01], ['gap', 'Distance to the picture', .3, 4, .05], ['yaw', 'Turn', -180, 180, 1], ['pitch', 'Tilt', -80, 80, 1], ['zoom', 'Zoom', .4, 4, .01], ['persp', 'Perspective', 6, 90, 1]];
+var SL = [['depth', 'Thickness', .08, .9, .01], ['round', 'Round edges', .01, .25, .005], ['ior', 'Bending', 1, 2.4, .01], ['fringe', 'Colour split', 0, .12, .002], ['frost', 'Frosted', 0, 1, .01], ['tint', 'Tint', 0, 2, .01], ['shine', 'Reflections', 0, 2, .01], ['shadow', 'Shadow', 0, 1.5, .01], ['gap', 'Distance to the picture', .3, 4, .05], ['yaw', 'Turn', -180, 180, 1], ['pitch', 'Tilt', -89, 89, 1], ['zoom', 'Zoom', .4, 4, .01], ['persp', 'Perspective', 6, 90, 1]];
 var panel = $('panel'), els = {};
 panel.innerHTML = '<label>Font<select id="font">' + FONTS.map(function (f) { return '<option value="fonts/' + f[1] + '.woff2">' + f[0] + '</option>'; }).join('') + '</select></label>' + SL.map(function (s) { return '<label>' + s[1] + '<output></output><input type="range" id="s-' + s[0] + '" min="' + s[2] + '" max="' + s[3] + '" step="' + s[4] + '"></label>'; }).join('') + '<div class="row"><button class="btn" id="turn" type="button">Turn by itself</button><button class="btn" id="reset" type="button">Reset</button></div><small id="stat"></small>';
-SL.forEach(function (s) { var i = $('s-' + s[0]); els[s[0]] = i; i.addEventListener('input', function () { S[s[0]] = +i.value; if (s[0] === 'yaw' || s[0] === 'pitch') { S.turn = false; intro = -1; view.yaw = S.yaw; view.pitch = S.pitch; view.vy = view.vp = 0; } lastMove = performance.now(); sync(); wake(); }); });
+SL.forEach(function (s) { var i = $('s-' + s[0]); els[s[0]] = i; i.addEventListener('input', function () { S[s[0]] = +i.value; if (s[0] === 'yaw' || s[0] === 'pitch') { S.turn = false; intro = -1; view.yaw = S.yaw; view.pitch = S.pitch; } lastMove = performance.now(); sync(); wake(); }); });
 function sync() {
   if (!panel.classList.contains('open')) return;
   SL.forEach(function (s) { var v = S[s[0]]; if (s[0] === 'shadow' && v < 0) v = S.back === 'type' || S.back === 'lines' ? 1 : 0; if (s[0] === 'yaw') v = ((v + 180) % 360 + 360) % 360 - 180; els[s[0]].value = v; els[s[0]].previousElementSibling.textContent = s[4] >= 1 ? Math.round(v) + '°' : (+v).toFixed(2); });
@@ -565,7 +561,7 @@ document.querySelectorAll('.sw').forEach(function (b) { b.style.backgroundImage 
 addEventListener('resize', size);
 document.addEventListener('visibilitychange', function () { last = 0; });
 
-window.Glass = { set: function (k, v) { S[k] = v; if (k === 'yaw' || k === 'pitch') { S.turn = false; intro = -1; view[k] = v; } if (k === 'text' || k === 'font') return build(); if (k === 'back') return chooseBack(v); lastMove = -1e9; wake(); }, report: function () { return Object.assign({}, S, info, { still: still, half: canHalf }); }, wake: wake };
+window.Glass = { view: view, set: function (k, v) { S[k] = v; if (k === 'yaw' || k === 'pitch') { S.turn = false; intro = -1; view[k] = v; } if (k === 'text' || k === 'font') return build(); if (k === 'back') return chooseBack(v); lastMove = -1e9; wake(); }, cam: cam, report: function () { return Object.assign({}, S, info, { still: still, half: canHalf }); }, wake: wake };
 size(); chooseBack(S.back); build();
 })();
 </script>
