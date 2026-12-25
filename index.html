@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Glass</title>
-<link rel="preload" href="fonts/m-plus-rounded-1c.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/oleo-script-swash-caps-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="blossom.jpg" as="fetch" crossorigin>
 <style>
   :root { color-scheme: dark; }
@@ -86,19 +86,19 @@ var Q = new URLSearchParams(location.search);
 function num(k, d) { var n = parseFloat(Q.get(k)); return isFinite(n) ? n : d; }
 var S = {
   text: Q.get('text') || 'Glass',
-  font: Q.get('font') || 'fonts/m-plus-rounded-1c.woff2',
+  font: Q.get('font') || 'fonts/oleo-script-swash-caps-700.woff2',
   back: Q.get('back') || 'photo',
-  depth: num('depth', 0.25),      // front to back, 1 = the font size
+  depth: num('depth', 0.2),      // front to back, 1 = the font size
   round: num('round', 0.105),     // radius of the rounded edge
   ior: num('ior', 1.2),           // 1 bends nothing, 1.33 is water, 1.5 is glass, 2.4 is diamond
-  fringe: num('fringe', 0.035),   // how much more blue bends than red
+  fringe: num('fringe', 0.03),   // how much more blue bends than red
   frost: num('frost', 0),
   tint: num('tint', 0.12),
   shine: num('shine', 1),
   shadow: num('shadow', -1),      // -1 picks what suits the picture
   gap: num('gap', 1.1),           // how far behind the word the picture is
-  yaw: num('yaw', -24), pitch: num('pitch', 6), zoom: num('zoom', 1.05),
-  persp: num('persp', 72),        // camera angle in degrees. Small is flat, large is dramatic
+  yaw: num('yaw', 0), pitch: num('pitch', 0), zoom: num('zoom', 1),
+  persp: num('persp', 36),        // camera angle in degrees. Small is flat, large is dramatic
   turn: Q.get('turn') === '1'
 };
 var START = Object.assign({}, S);
@@ -558,6 +558,8 @@ function ownFile(f) {
 
 /* ── drawing ───────────────────────────────────────────────────────── */
 var view = { yaw: S.yaw, pitch: S.pitch, t: 0 }, held = false, raf = 0, last = 0, lastMove = -1e9, dirty = true;
+// bare=1 draws only the picture. For the bench, to see what is left without any glass.
+var BARE = Q.get('bare') === '1';
 var STILL = Math.round(num('samples', 24)), LOCK = num('lock', 0);   // lock=1 holds the full number of dots, for measuring
 var still = 0, band = 0, bands = 1, fence = null, scale = LOCK || (matchMedia('(pointer: coarse)').matches ? .8 : 1);
 // Something changed, draw it. moved() is for things that change on every
@@ -647,7 +649,7 @@ function mix(k) { gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, k); gl.blendFunc(g
 function present(t, k, sh) {
   var W = cv.width, H = cv.height, far = (C.dist + C.gap) * C.tan;
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, t);
-  ['back', 'over'].forEach(function (kind) {
+  (BARE ? ['back'] : ['back', 'over']).forEach(function (kind) {
     var u = use(prog(kind, sh > 0)); common(u, sh);
     gl.uniform4f(u.uAt, cover[0] / W, -cover[1] / H, .5 - cover[0] * .5, .5 + cover[1] * (.5 + lift));
     if (u.uPic) gl.uniform4f(u.uPic, .5 / far / (W / H) * cover[0], -.5 / far * cover[1], 0, 0);
@@ -678,10 +680,10 @@ function frame(now) {
   // early would freeze the page.
   if (!ready(prog('fast', sh > 0)) || !ready(prog('back', sh > 0)) || !ready(prog('over', sh > 0))) { raf = requestAnimationFrame(frame); return; }
   if (intro >= 0) {
-    // Opens standing still. Then one slow turn to the side and back, on one
-    // axis, so you can see it's solid and that it turns.
-    intro += Math.min(dt, 50) / 1000; var q = (intro - .9) / 2.6;
-    if (q >= 1) { intro = -1; view.yaw = S.yaw; } else if (q > 0) { view.yaw = S.yaw + 26 * (.5 - .5 * Math.cos(q * 2 * Math.PI)); hint(); }
+    // Opens flat, goes once all the way around on its own axis, and stops
+    // exactly where it started. Slow at both ends, so it never jerks.
+    intro += Math.min(dt, 50) / 1000; var q = (intro - .5) / 3.4;
+    if (q >= 1) { intro = -1; view.yaw = S.yaw; hint(); } else if (q > 0) view.yaw = S.yaw + 360 * q * q * q * (q * (q * 6 - 15) + 10);
     if (q > 0) { lastMove = now; dirty = true; }
   } else if (S.turn && !held) { view.t += Math.min(dt, 100) / 1000; view.yaw = S.yaw + Math.sin(view.t * .55) * 34; lastMove = now; dirty = true; }
   if (back.video && back.video.readyState > 1 && (back.fresh || !back.video.requestVideoFrameCallback)) { setBack(back.video, back.video.videoWidth, back.video.videoHeight); back.fresh = false; lastMove = now; dirty = true; }
@@ -701,7 +703,7 @@ function frame(now) {
       // when frames come slowly, because then it leaves a trail.
       flip = !flip; if (mixing && dt < 30) mix(.6);
       gl.scissor(box[0], box[1], box[2] - box[0], box[3] - box[1]);
-      trace('fast', W, H, flip ? .25 : -.25, flip ? -.25 : .25, 0, sh); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
+      if (!BARE) trace('fast', W, H, flip ? .25 : -.25, flip ? -.25 : .25, 0, sh); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
       for (var i = 0; i < 4; i++) old[i] = box[i];
       present(moveTex, W / cv.width, sh); mixing = dirty && !back.video ? 1 : 2; dirty = false;
     }
