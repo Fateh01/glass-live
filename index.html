@@ -761,9 +761,9 @@ function frame(now) {
     // exactly where it started. Slow at both ends, so it never jerks.
     intro += Math.min(dt, 50) / 1000; var q = (intro - .5) / 3.4;
     if (q >= 1) { intro = -1; view.yaw = S.yaw; hint(); } else if (q > 0) view.yaw = S.yaw + 360 * q * q * q * (q * (q * 6 - 15) + 10);
-    if (q > 0) { lastMove = now; dirty = true; }
-  } else if (S.turn && !held) { view.t += Math.min(dt, 100) / 1000; view.yaw = S.yaw + Math.sin(view.t * .55) * 34; lastMove = now; dirty = true; }
-  if (back.video && back.video.readyState > 1 && (back.fresh || !back.video.requestVideoFrameCallback)) { setBack(back.video, back.video.videoWidth, back.video.videoHeight); back.fresh = false; lastMove = now; dirty = true; }
+    if (q > 0) { lastMove = changed = now; dirty = true; }
+  } else if (S.turn && !held) { view.t += Math.min(dt, 100) / 1000; view.yaw = S.yaw + Math.sin(view.t * .55) * 34; lastMove = changed = now; dirty = true; }
+  if (back.video && back.video.readyState > 1 && (back.fresh || !back.video.requestVideoFrameCallback)) { setBack(back.video, back.video.videoWidth, back.video.videoHeight); back.fresh = false; lastMove = changed = now; dirty = true; }
   // Anything that changed gets drawn right now, quick and good enough. The
   // finished picture follows as soon as nothing moves. Not in the short wait
   // before the opening turn: that one got thrown away half a second later, and
