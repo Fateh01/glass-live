@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Glass</title>
+<link rel="preload" href="fonts/m-plus-rounded-1c.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="blossom.jpg" as="fetch" crossorigin>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -22,6 +24,10 @@
     padding: 6px; border-radius: 16px; background: rgba(18,18,20,.86); max-width: calc(100vw - 20px); }
   .bar input { width: 128px; height: 40px; border: 0; border-radius: 10px; background: rgba(255,255,255,.09); color: #fff; padding: 0 12px; font: 500 16px/1 inherit; font-family: inherit; }
   .sw { width: 40px; height: 40px; border-radius: 10px; border: 0; padding: 0; cursor: pointer; background-size: cover; background-position: center; opacity: .8; flex: none; }
+  .sw[data-k=type] { background: repeating-linear-gradient(0deg, #e8451f 0 3px, #fff3e4 3px 5px); }
+  .sw[data-k=sea] { background: linear-gradient(#16224f, #b0709f 45%, #ffc98a 70%, #31406f 71%, #101a3c); }
+  .sw[data-k=lines] { background: repeating-linear-gradient(90deg, #14151a 0 2px, #f3f1ea 2px 5px); }
+  .sw[data-k=photo] { background: url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAwADADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDzKiiimIKKKKACiiikMK27Pwze3eknUFZFDsFgjzlpucHAHTHv2rErf0DU7uSaLTGRp4JCFwv30UcnafTGc+tNDVr6lO80DUbK1a6lhU26EBpFkU4yccjORz7VmV6cY9Js/D9xayyPJDLJgu5OBhsjjuPxrjLsaLBcP5cMktvKOVVzuhPPKnGCPY02rFSjroZj2u2FZFnikyASqk5XOeuRjjH6irWg2tpc6osWoSPDFsLBgwXnGR17UzS7u3sdVjuHiM0KPkI4BBH+0O/HarmsS29zq01wn+kxggRoY/KUptwOhyNvGPWkJJMxKcjvGweNmVh0KnBptFBBam1G7nhiikmOyJPLUDj5fQ46/jXWeHE0m8kNxNBAvlbI4UdSittBLMxzjJ/WuJq1b30kNs9s6iSB+Sp4wfY9ugoTLjKx2etWOlpoMlzp8k0a2wys20nzWfkAjtjoCelcET61of2mV0mSxSP/AFzAySMTuOD8o64xWdQxO3Q//9k=) center / cover; }
   .sw[aria-pressed=true] { box-shadow: 0 0 0 2px rgba(18,18,20,1), 0 0 0 4px #fff; opacity: 1; }
   .btn { height: 40px; padding: 0 14px; border: 0; border-radius: 10px; background: rgba(255,255,255,.09); color: #fff; font: 500 13px/1 inherit; font-family: inherit; cursor: pointer; white-space: nowrap; }
   .btn[aria-expanded=true], .btn[aria-pressed=true] { background: #fff; color: #111; }
@@ -101,13 +107,14 @@ if (Q.get('ui') === '0') document.documentElement.classList.add('noui');
 
 var $ = function (id) { return document.getElementById(id); };
 var cv = $('stage');
-var gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
 if (!gl) { $('err').style.display = 'grid'; $('err').textContent = 'This needs WebGL2, and this browser has it switched off.'; return; }
-var canHalf = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
 
 /* ── the shape: distance to the nearest edge ───────────────────────── */
-// Runs in a worker, so typing never holds the page up.
-function field(a, W, H, em) {
+// src/field.c, compiled. Same sums as field() below, about three times faster.
+// If a site or an old browser won't run it, field() does the job.
+var FIELD_WASM = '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';
+function field(a, W, H, em, rb) {
   var N = W * H, INF = 1e20, out = new Float64Array(N), inn = new Float64Array(N), i, x, y;
   for (i = 0; i < N; i++) {
     var v = a[i] / 255;
@@ -137,55 +144,91 @@ function field(a, W, H, em) {
     for (x = 0; x < W; x++) { s = 0; for (y = -r; y <= r; y++) s += T[Math.min(H - 1, Math.max(0, y)) * W + x];
       for (y = 0; y < H; y++) { D[y * W + x] = s / sp; s += T[Math.min(H - 1, y + r + 1) * W + x] - T[Math.max(0, y - r) * W + x]; } }
   }
-  var rb = Math.max(1, Math.round(em * 0.011)); blur(rb); blur(rb); blur(rb);
-  var o = new Float32Array(N * 4);
+  blur(rb); blur(rb); blur(rb);
+  // to 16 bit floats, the size the graphics chip reads
+  var fl = new Float32Array(1), bits = new Uint32Array(fl.buffer), oD = new Uint16Array(N), oN = new Uint16Array(N * 2);
+  function half(v) { fl[0] = v; var u = bits[0], a = u & 0x7fffffff, sg = u >>> 16 & 0x8000; if (a < 0x38800000) return sg | Math.round(Math.abs(v) * 16777216); return sg | (a - 0x38000000 + 0xfff + (a >> 13 & 1)) >> 13; }
   for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
     i = y * W + x;
     var xl = x > 0 ? 1 : 0, xr = x < W - 1 ? 1 : 0, yu = y > 0 ? W : 0, yd = y < H - 1 ? W : 0;
-    o[i * 4] = D[i] / em;
-    o[i * 4 + 1] = (D[i + xr] - D[i - xl]) / (xl + xr);
-    o[i * 4 + 2] = -(D[i + yd] - D[i - yu]) / ((yu + yd) / W);
+    oD[i] = half(D[i] / em); oN[i * 2] = half((D[i + xr] - D[i - xl]) / (xl + xr)); oN[i * 2 + 1] = half(-(D[i + yd] - D[i - yu]) / ((yu + yd) / W));
   }
-  return o;
+  return { d: oD, n: oN };
 }
-var worker = null;
-try { worker = new Worker(URL.createObjectURL(new Blob(['onmessage=function(e){var d=e.data,t=performance.now(),o=(' + field + ')(d.a,d.W,d.H,d.em);postMessage({o:o,id:d.id,ms:performance.now()-t},[o.buffer]);}'], { type: 'text/javascript' }))); } catch (e) {}
+// The lights around the word, seen from the word, painted once onto the six
+// sides of a cube. Two tall boxes, one above, dark in between. The dark part
+// matters: clear glass is mostly seen by its dark edges.
+function lightCube(n) {
+  var out = new Uint8Array(n * n * 6), k = 0;
+  function norm(v) { var l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; }
+  function soft(e, x) { x = Math.max(0, Math.min(1, (x - e) / (-2 * e))); return x * x * (3 - 2 * x); }
+  var B = [[1.7, norm([-.97, .25, .3]), norm([.3, 0, .97]), [0, 1, 0], .22, .7, .3], [1.5, norm([.98, .05, .25]), norm([-.25, 0, .98]), [0, 1, 0], .13, 1.1, .05], [2.2, norm([.1, .96, .3]), [1, 0, 0], norm([0, -.3, .96]), .85, .3, .1]];
+  for (var f = 0; f < 6; f++) for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
+    var a = (x + .5) / n * 2 - 1, b = (y + .5) / n * 2 - 1;
+    var d = norm(f === 0 ? [1, -b, -a] : f === 1 ? [-1, -b, a] : f === 2 ? [a, 1, b] : f === 3 ? [a, -1, -b] : f === 4 ? [a, -b, 1] : [-a, -b, -1]), v = 0;
+    for (var i = 0; i < 3; i++) {
+      var q = B[i], c = d[0] * q[1][0] + d[1] * q[1][1] + d[2] * q[1][2]; if (c <= 0) continue;
+      v += q[0] * soft(q[6], Math.max(Math.abs(d[0] * q[2][0] + d[1] * q[2][1] + d[2] * q[2][2]) / c - q[4], Math.abs(d[0] * q[3][0] + d[1] * q[3][1] + d[2] * q[3][2]) / c - q[5]));
+    }
+    out[k++] = Math.round(255 * Math.sqrt(Math.min(4, v) / 4));
+  }
+  return out;
+}
+// Runs in a worker, so typing never holds the page up.
+function shaper(code, js) {
+  var ex = null;
+  try { var bin = atob(code), u = new Uint8Array(bin.length); for (var i = 0; i < u.length; i++) u[i] = bin.charCodeAt(i); ex = new WebAssembly.Instance(new WebAssembly.Module(u)).exports; } catch (e) { ex = null; }
+  return function (a, W, H, em, rb) {
+    if (!ex) return js(a, W, H, em, rb);
+    var N = W * H, more = ex.need(W, H) - ex.memory.buffer.byteLength; if (more > 0) ex.memory.grow(Math.ceil(more / 65536));
+    new Uint8Array(ex.memory.buffer, ex.__heap_base.value, N).set(a);
+    var p = ex.run(W, H, em, rb);
+    return { d: new Uint16Array(ex.memory.buffer, p, N).slice(), n: new Uint16Array(ex.memory.buffer, p + (N + 1 & ~1) * 2, N * 2).slice(), c: 1 };
+  };
+}
+var worker = null, workHere = null;
+try {
+  worker = new Worker(URL.createObjectURL(new Blob([field + lightCube + shaper + 'var run=shaper("' + FIELD_WASM + '",field);onmessage=function(e){var d=e.data,t=performance.now();if(d.cube){var c=lightCube(d.cube);return postMessage({cube:c},[c.buffer]);}var o=run(d.a,d.W,d.H,d.em,d.rb);postMessage({o:o,id:d.id,ms:performance.now()-t},[o.d.buffer,o.n.buffer]);}'], { type: 'text/javascript' })));
+  worker.onerror = function () { worker = null; if (cubeWait) cubeWait(lightCube(64)); if (!shape) build(); };
+} catch (e) {}
 
-var shape = null, buildId = 0, info = { buildMs: 0 };
+var shape = null, buildId = 0, info = { buildMs: 0 }, cubeWait = null, waiting = {};
+if (worker) worker.onmessage = function (e) { var d = e.data; if (d.cube) { cubeData = d.cube; if (cubeWait) cubeWait(d.cube); } else if (d.id === buildId && waiting.done) waiting.done(d.o, d.ms); };
+var cubeData = null;
 var faces = {};
 function loadFace(url) {
   if (!faces[url]) { var f = new FontFace('G' + Object.keys(faces).length, 'url(' + url + ')'); document.fonts.add(f); faces[url] = f.load().then(function () { return '"' + f.family + '"'; }, function () { return 'bold system-ui'; }); }
   return faces[url];
 }
 var cut = document.createElement('canvas'), cx = cut.getContext('2d', { willReadFrequently: true });
+var EM = 300;   // dots per font size in the letter map. More than this changes nothing you can see.
 function build() {
   var id = ++buildId, t0 = performance.now();
   return loadFace(S.font).then(function (fam) {
     if (id !== buildId) return;
-    var txt = S.text.trim() || 'Glass', sys = fam === 'bold system-ui';
+    var t1 = performance.now(), txt = S.text.trim() || 'Glass', sys = fam === 'bold system-ui';
     function font(px) { return sys ? 'bold ' + px + 'px system-ui' : px + 'px ' + fam; }
     cx.font = font(200);
     var m = cx.measureText(txt), w = (m.actualBoundingBoxLeft + m.actualBoundingBoxRight) / 200, h = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / 200;
-    var pad = 0.07, em = Math.min(300, 1400 / (w + 2 * pad));
+    if (!(w > 0 && h > 0)) { if (txt !== 'Glass') { S.text = 'Glass'; return build(); } w = h = 1; }
+    var pad = 0.07, em = Math.min(EM, 1400 / (w + 2 * pad)), rb = Math.max(1, Math.round((em * .02334 - 1) / 2));
     var W = Math.ceil((w + 2 * pad) * em), H = Math.ceil((h + 2 * pad) * em);
     cut.width = W; cut.height = H; cx.font = font(em); cx.fillStyle = '#fff';
     cx.fillText(txt, (pad + m.actualBoundingBoxLeft / 200) * em, (pad + m.actualBoundingBoxAscent / 200) * em);
-    var px = cx.getImageData(0, 0, W, H).data, a = new Uint8Array(W * H);
-    for (var i = 0; i < a.length; i++) a[i] = px[i * 4 + 3];
-    var drawMs = performance.now() - t0;
+    var px = new Uint32Array(cx.getImageData(0, 0, W, H).data.buffer), a = new Uint8Array(W * H);
+    for (var i = 0; i < a.length; i++) a[i] = px[i] >>> 24;
+    var drawMs = performance.now() - t1;
     return new Promise(function (ok) {
       function done(o, ms) {
         if (id !== buildId) return ok();
-        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fieldTex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.FLOAT, o);
-        gl.generateMipmap(gl.TEXTURE_2D);
-        shape = { hx: W / em / 2, hy: H / em / 2, w: w, h: h };
-        info.buildMs = Math.round(performance.now() - t0); info.mainMs = Math.round(drawMs); info.workMs = Math.round(ms); info.map = W + 'x' + H;
+        waiting.done = null;
+        shape = { hx: W / em / 2, hy: H / em / 2, w: w, h: h, W: W, H: H, o: o }; sendShape(); fit.key = '';
+        info.buildMs = Math.round(performance.now() - t0); info.mainMs = Math.round(drawMs * 10) / 10; info.workMs = Math.round(ms * 10) / 10; info.map = W + 'x' + H; info.c = !!o.c;
         cv.setAttribute('aria-label', 'The word ' + txt + ', made of clear glass. Drag to turn it.');
         wake(); ok();
       }
-      if (worker) { worker.onmessage = function (e) { if (e.data.id === buildId) done(e.data.o, e.data.ms); }; worker.postMessage({ a: a, W: W, H: H, em: em, id: id }, [a.buffer]); }
-      else { var t = performance.now(), o = field(a, W, H, em); done(o, performance.now() - t); }
+      if (worker) { waiting.done = done; worker.postMessage({ a: a, W: W, H: H, em: em, rb: rb, id: id }, [a.buffer]); }
+      else { workHere = workHere || shaper(FIELD_WASM, field); var t = performance.now(), o = workHere(a, W, H, em, rb); done(o, performance.now() - t); }
     });
   });
 }
@@ -195,186 +238,276 @@ var VS = '#version 300 es\nvoid main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)
 var FS = `
 precision highp float;
 precision highp sampler2D;
-uniform sampler2D uF, uB;
-uniform vec2 uRes, uHalf, uCover, uJit;
-uniform mat3 uR;            // word to world
-uniform vec3 uCam;          // eye, in the word's own space
-uniform float uLod, uTexel;
-uniform float uTan, uDist, uGap, uH, uRr, uIor, uFringe, uFrost, uTint, uShine, uSeed, uShadow;
-uniform vec3 uAvg;
-out vec4 o;
+precision mediump samplerCube;
+uniform sampler2D uD, uN;                 // the letter map: distance, and which way the edge is
+uniform mediump sampler2D uB;             // the picture behind
+uniform samplerCube uE;                   // the lights
+uniform mat3 uR;                          // word to world
+uniform vec3 uCam, uHalf;                 // eye, and half the size of the glass, both in the word's own space
+uniform vec4 uRay;                        // screen dot to direction: scale xy, offset xy
+uniform vec4 uMap;                        // letter map: scale xy, offset xy
+uniform vec4 uPic;                        // picture: scale xy, sharpness, dots per unit
+uniform vec4 uGlass;                      // half thickness minus edge radius, edge radius, bending, colour split
+uniform vec4 uLook;                       // distance to the picture, tint, reflections, frosted
+uniform mediump vec3 uAvg;
+uniform float uSeed;
+uniform vec2 uCover;
+out mediump vec4 o;
 
-// How far p is from the glass. Negative inside. g is the way to the nearest edge.
-float map(vec3 p, out vec3 f) {
-  f = textureLod(uF, vec2(p.x, -p.y) / (2. * uHalf) + .5, 0.).xyz;
-  float a = max(uRr - f.x, 0.), b = max(abs(p.z) - uH + uRr, 0.);
-  if (a + b <= 0.) return -min(f.x, uH - abs(p.z));
-  return sqrt(a * a + b * b) - uRr;
-}
-vec3 normal(vec3 p, vec3 f) {
-  float a = max(uRr - f.x, 0.), b = max(abs(p.z) - uH + uRr, 0.);
-  return normalize(vec3(-f.yz * a, sign(p.z) * b) + vec3(0., 0., 1e-5));
-}
-
-// The lights around the word. Two tall boxes, one above, dark in between.
-// The dark part matters: clear glass is mostly seen by its dark edges.
-float box(vec3 d, vec3 c, vec3 u, vec3 v, vec2 s, float e) {
-  float k = dot(d, c); if (k <= 0.) return 0.;
-  vec2 q = abs(vec2(dot(d, u), dot(d, v)) / k) - s;
-  return smoothstep(e, -e, max(q.x, q.y));
-}
-vec3 studio(vec3 d) {
-  float up = d.y * .5 + .5;
-  vec3 c = uAvg * mix(.10, .55, up * up) + .02;
-  c += 1.7 * box(d, normalize(vec3(-.97, .25, .3)), normalize(vec3(.3, 0., .97)), vec3(0., 1., 0.), vec2(.22, .7), .3);
-  c += 1.5 * box(d, normalize(vec3(.98, .05, .25)), normalize(vec3(-.25, 0., .98)), vec3(0., 1., 0.), vec2(.13, 1.1), .05);
-  c += 2.2 * box(d, normalize(vec3(.1, .96, .3)), vec3(1., 0., 0.), normalize(vec3(0., -.3, .96)), vec2(.85, .3), .1);
-  return c;
-}
-// What a line of light lands on once it is out: the picture behind the word,
-// or past its edges, the lights.
-vec2 where(vec3 p, vec3 d) { return p.xy + d.xy * ((-uGap - p.z) / min(d.z, -.03)); }
-vec3 land(vec3 p, vec3 d, float lod) {
-  if (d.z > -.03) return studio(d);
-  float t = (-uGap - p.z) / d.z;
-  vec3 h = p + d * t;
-  vec2 s = h.xy / ((uDist + uGap) * uTan * vec2(uRes.x / uRes.y, 1.));
-  float far = max(abs(s.x), abs(s.y));
-  vec3 c = textureLod(uB, vec2(s.x, -s.y) * uCover * .5 + .5, lod).rgb;
-  // The word's own soft shadow on the picture, lighter in the middle, where
-  // the glass lets the light through.
-  if (uShadow <= 0.) return mix(c, studio(d), smoothstep(1.15, 2.6, far));
-  vec3 L = normalize(vec3(-.35, .75, 1.));
-  vec3 q = h * uR, l = L * uR;             // v * M is the turn undone
-  vec2 k = (q - l * (q.z / l.z)).xy;
-  vec2 kk = abs(k) / uHalf;
-  if (max(kk.x, kk.y) < 1.) {
-    float dd = textureLod(uF, vec2(k.x, -k.y) / (2. * uHalf) + .5, 3.).x;
-    float in_ = smoothstep(-.05, .05, dd);
-    c *= 1. - uShadow * (in_ * .34 - smoothstep(.03, .14, dd) * .22);
-  }
-  return mix(c, studio(d), smoothstep(1.15, 2.6, far));
-}
-float fresnel(float c, float n) { float r = (1. - n) / (1. + n); r *= r; float k = 1. - c, k2 = k * k; return r + (1. - r) * k2 * k2 * k; }
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+// The picture is stored the way a screen shows it. Light has to be added up as light.
+mediump float linear1(mediump float c) { return c * (c * (c * .305306 + .682171) + .0125229); }
+mediump vec3 linear(mediump vec3 c) { return c * (c * (c * .305306 + .682171) + .0125229); }
+// How much bounces off instead of going in, more the flatter it hits.
+float mirror(float c, float n) { float q = 1. + min(c, 0.), r = (1. - n) / (1. + n), q2 = q * q; r *= r; return r + (1. - r) * q2 * q2 * q; }
+mediump vec3 lights(vec3 d, float lod) { mediump float u = d.y * .5 + .5; mediump float e = textureLod(uE, d, lod).r; return uAvg * mix(.1, .55, u * u) + .02 + e * e * 4.; }
+#ifdef SHADOW
+uniform float uShadow;
+mediump float shade(vec2 h) {
+  vec3 q = vec3(h, -uLook.x) * uR, l = vec3(-.27017, .57893, .76930) * uR;
+  vec2 k = (q.xy - l.xy * (q.z / l.z)) * uMap.xy + uMap.zw, kk = abs(k - .5);
+  if (max(kk.x, kk.y) > .5) return 1.;
+  float d = textureLod(uD, k, 2.).x;
+  return 1. - uShadow * (smoothstep(-.05, .05, d) * .34 - smoothstep(.03, .14, d) * .22);
+}
+#endif
 
-// Follows one line of light until it leaves for good. Gives back what it
-// picked up on the way, how much is left of it, and where it is headed.
-struct Ray { vec3 col, thr, p, d, din, n; int end; };   // end: 0 missed the glass, 1 went through, 2 still inside
-Ray follow(vec3 ro, vec3 rd, float n) {
-  vec3 bnd = vec3(uHalf - .004, uH + .002), iv = 1. / rd, a = (-bnd - ro) * iv, b = (bnd - ro) * iv, lo = min(a, b), hi = max(a, b);
-  float tn = max(max(lo.x, lo.y), max(lo.z, 0.)), tf = min(hi.x, min(hi.y, hi.z));
-  if (tf <= tn) return Ray(vec3(0.), vec3(1.), ro, rd, rd, rd, 0);
-  vec3 p = ro + rd * tn, f, col = vec3(0.), thr = vec3(1.), pin = p, Nn = vec3(0.), din = rd;
-  bool in_ = false, first = true;
-  for (int e = 0; e < EVENTS; e++) {
-    bool gone = false;
-    for (int i = 0; i < STEPS; i++) {
-      float s = map(p, f); if (in_) s = -s;
-      if (s < .0004) break;
-      p += rd * max(s, .0005);
-      if (!in_ && any(greaterThan(abs(p) - bnd, vec3(.003)))) { gone = true; break; }
-    }
-    // Out of steps next to a surface counts as touching it. Out of steps in
-    // the open means it slid past.
-    if (gone) break;
-    if (!in_ && map(p, f) > .006) break;
-    vec3 N = normal(p, f);
-    if (!in_) {
-      float c = max(dot(-rd, N), 0.), k = fresnel(c, n);
-      if (first) { vec3 r = reflect(rd, N); col += thr * k * studio(uR * r) * uShine; first = false; }
-      thr *= 1. - k;
-#ifdef FULL
-      if (uFrost > 0.) { vec2 h = vec2(hash(gl_FragCoord.xy + uSeed), hash(gl_FragCoord.yx + uSeed * 1.7 + 9.)); float w = uFrost * .35 * sqrt(h.x); h.y *= 6.2832;
-        vec3 t1 = normalize(abs(N.y) < .9 ? cross(N, vec3(0., 1., 0.)) : cross(N, vec3(1., 0., 0.))); N = normalize(N + w * (cos(h.y) * t1 + sin(h.y) * cross(N, t1))); }
-#endif
-      rd = refract(rd, N, 1. / n); in_ = true; pin = p; p -= N * .0022;
-    } else {
-      thr *= exp(-distance(pin, p) * uTint * vec3(1.6, .55, .75)); pin = p;
-      vec3 r = refract(rd, -N, n);
-      if (dot(r, r) < .5) { rd = reflect(rd, -N); p -= N * .0022; }
-      else { din = rd; Nn = -N; rd = r; in_ = false; p += N * .0022; }
-    }
-  }
-  return Ray(col, thr, p, rd, din, Nn, in_ ? 2 : first ? 0 : 1);
-}
-vec3 finish(Ray r, float lod) {
-  vec3 d = uR * r.d;
-  return r.col + r.thr * (r.end == 2 && d.z > -.03 ? studio(d) : land(uR * r.p, d, r.end == 0 ? uLod : lod));
-}
 void main() {
-  vec2 s = (gl_FragCoord.xy + uJit) / uRes * 2. - 1.;
-  vec3 d = normalize(vec3(s.x * uTan * uRes.x / uRes.y, s.y * uTan, -1.)) * uR;
-  vec3 c;
-  // One path for all three colours, split only where it leaves the glass.
-  // Splitting them at every surface looks right on paper, but after a few
-  // bounces red, green and blue show three different places and the glass
-  // turns into a rainbow.
-  Ray r = follow(uCam, d, uIor);
-  vec3 out_ = uR * r.d;
+  vec3 rd = normalize(vec3(gl_FragCoord.xy * uRay.xy + uRay.zw, -1.)) * uR, p = uCam, n1 = vec3(0.), spread = vec3(0.);
+  vec3 iv = 1. / rd, a3 = (-uHalf - p) * iv, b3 = (uHalf - p) * iv, lo = min(a3, b3), hi = max(a3, b3);
+  float tn = max(max(lo.x, lo.y), max(lo.z, 0.)), tf = min(hi.x, min(hi.y, hi.z));
+  float ior = uGlass.z, flat_ = uGlass.x, rr = uGlass.y, len = 0., thr = 1., side = 1., was = 0., step_ = 1.;
+  int met = 0;
+  if (tf > tn) {
+    p += rd * tn;
+    vec2 iq = vec2(1. / max(length(rd.xy), 1e-4), 1. / max(abs(rd.z), 1e-4));
+    // One loop for the whole journey, not one per surface. The chip works on
+    // blocks of dots together, and this way none of them waits at a surface
+    // for its neighbours to arrive at theirs.
+    for (int i = 0; i < STEPS; i++) {
+      float d = textureLod(uD, p.xy * uMap.xy + uMap.zw, 0.).x, z = abs(p.z);
+      vec2 e = max(vec2(rr - d, z - flat_), 0.);
+      float s = (length(e) - rr) * side, rate = (was - s) / step_;
+      if (abs(s) < (rate > .4 ? EPS : EPS * .3)) {
+        // Close enough to know exactly where it is: go the last bit without looking again.
+        if (rate > .4) { float j = s / rate; p += rd * j; len += side < 0. ? j : 0.; }
+        // ── a surface ──
+        vec2 g = textureLod(uN, p.xy * uMap.xy + uMap.zw, 0.).xy;
+        vec3 N = normalize(vec3(-g * e.x, sign(p.z) * e.y + 1e-5));
+        met++;
+        if (side > 0.) {
+          if (met == 1) n1 = N;
+          thr *= 1. - mirror(dot(rd, N), ior);
 #ifdef FULL
-  float lod = uLod, j = fract(uSeed * .618034) - .5;
-#else
-  float busy = length(fwidth(out_)), j = 0.;
-  vec2 h = where(uR * r.p, out_) * uTexel;
-  float lod = clamp(.5 * log2(max(dot(dFdx(h), dFdx(h)), dot(dFdy(h), dFdy(h)))), uLod, uLod + 5.) + uFrost * 5.;
+          if (uLook.w > 0.) { vec2 h = vec2(hash(gl_FragCoord.xy + uSeed), hash(gl_FragCoord.yx + uSeed * 1.7 + 9.)); float w = uLook.w * .35 * sqrt(h.x); h.y *= 6.2832;
+            vec3 t1 = normalize(abs(N.y) < .9 ? cross(N, vec3(0., 1., 0.)) : cross(N, vec3(1., 0., 0.))); N = normalize(N + w * (cos(h.y) * t1 + sin(h.y) * cross(N, t1))); }
 #endif
-  c = finish(r, lod);
-  if (r.end == 1 && uFringe > 0. && out_.z < -.2) {
-    float k = uFringe * .6;
-    vec3 a = uR * refract(r.din, r.n, uIor + k * (j - 1.)), b = uR * refract(r.din, r.n, uIor + k * (j + 1.)), wp = uR * r.p;
-    if (a.z < -.2 && b.z < -.2) {
-      c.r = r.col.r + r.thr.r * land(wp, a, lod).r; c.b = r.col.b + r.thr.b * land(wp, b, lod).b;
-#ifdef FULL
-      c.g = r.col.g + r.thr.g * land(wp, uR * refract(r.din, r.n, uIor + k * j), lod).g;
-#endif
+          rd = refract(rd, N, 1. / ior); side = -1.; p -= N * .0022;
+        } else {
+          float c = dot(rd, N), q = 1. - ior * ior * (1. - c * c);
+          if (q <= 0.) { rd = reflect(rd, N); p -= N * .0022; if (met >= EVENTS) break; }
+          else {
+            // Out. spread is how the way out shifts as the bending changes,
+            // which is all the colours need to come apart later on.
+            q = sqrt(q); spread = rd + N * (ior * (1. - c * c) / max(q, .12) * -1. - c); rd = ior * rd + (q - ior * c) * N; side = 1.; p += N * .0022; }
+        }
+        iq = vec2(1. / max(length(rd.xy), 1e-4), 1. / max(abs(rd.z), 1e-4)); was = 0.; step_ = 1.;
+        // Straight on through most of the letter. What's between here and the
+        // far side is at least this thick, judged by how round the edge is.
+        if (side < 0.) { float j = 1.6 * min(rr, uHalf.z) * abs(dot(rd, N)); p += rd * j; len += j; }
+        continue;
+      }
+      // How far it is safe to go. Letters are flat shapes with depth, so
+      // sideways and front to back can be judged apart: outside, the light
+      // has to get level with both before it can touch anything.
+      float go = side > 0. ? max(s, max(-d * iq.x, (z - uHalf.z) * iq.y)) : max(s, min(d * iq.x, (flat_ - z) * iq.y));
+      // Two looks in a row say how fast the surface is coming closer, which
+      // says where it is. Past it by a little? The same sum leads back.
+      if (s < 0.) go = rate > .05 ? max(s / rate, -abs(step_)) : s;
+      else if (rate > .05) go = max(go, min(s / rate, s * 3.3));
+      else if (side < 0.) go *= 2.;
+      p += rd * go; len += side < 0. ? go : 0.; was = s; step_ = go;
+      if (side > 0. && any(greaterThan(abs(p), uHalf + .003))) break;
     }
   }
-#ifndef FULL
-  // Where neighbouring dots end up looking in very different directions, the
-  // glass is squeezing more into them than they can show. One line of light
-  // would pick one of those at random and sparkle, so those dots go toward
-  // the average of it all.
-  if (r.end > 0) c = mix(c, r.thr * (uAvg * .3 + .4 * textureLod(uB, vec2(.5), 20.).rgb) + min(r.col, vec3(.35)), smoothstep(.06, .5, busy) * .92);
+
+  // How much a neighbour's light goes somewhere else says how much the glass
+  // squeezes into one dot, and so how soft to look. Neighbours can only be
+  // compared here, outside every if.
+  //
+  // The reflection first, start to finish, then the rest. Fewer numbers in
+  // the air at once is what lets a phone work on twice as many dots.
+  vec3 r0 = normalize(vec3(gl_FragCoord.xy * uRay.xy + uRay.zw, -1.)) * uR, wr = uR * reflect(r0, n1);
+#ifdef FULL
+  float lr = 0.;
+#else
+  float lr = log2(max(length(fwidth(wr)) * 40., 1.));
 #endif
-  o = vec4(min(c, vec3(4.)), 1.);
-}`;
-var SHOW = '#version 300 es\nprecision highp float;uniform sampler2D uT;uniform vec2 uRes;out vec4 o;float h(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}void main(){vec3 c=texture(uT,gl_FragCoord.xy/uRes).rgb;c=mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055,step(.0031308,c));o=vec4(c+(h(gl_FragCoord.xy)-.5)/255.,1.);}';
-var par = gl.getExtension('KHR_parallel_shader_compile');
-function ready(p) { return p.ok || !par || gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR); }
+  mediump vec3 first = vec3(0.);
+  if (met > 0) first = lights(wr, lr) * (mirror(dot(r0, n1), ior) * uLook.z);
+
+  p = uR * p; rd = uR * rd;
+  float gap = -uLook.x - p.z;
+  vec2 h = p.xy + rd.xy * (gap / min(rd.z, -.03));
+#ifdef FULL
+  float lod = uPic.z, le = 0., j = fract(uSeed * .618034) - .5;
+#else
+  vec2 hx = dFdx(h), hy = dFdy(h);
+  float lod = clamp(.5 * log2(max(dot(hx, hx), dot(hy, hy)) * uPic.w), uPic.z, uPic.z + 7.) + uLook.w * 5., le = log2(max(length(fwidth(rd)) * 40., 1.));
+#endif
+  if (met == 0) { o = vec4(0.); return; }
+
+  mediump vec3 c = vec3(0.);
+  float far = smoothstep(1.15, 2.6, 2. * max(abs(h.x) * uPic.x, abs(h.y) * uPic.y));
+  if (rd.z > -.03) far = 1.;
+  if (far < 1.) {
+    vec2 pm = vec2(uPic.x, -uPic.y) * uCover;
+    c = linear(textureLod(uB, h * pm + .5, lod).rgb);
+    if (side > 0. && uGlass.w > 0. && rd.z < -.2) {
+      // The colours split only here, as they leave the glass. Splitting them
+      // at every surface looks right on paper, but after a few bounces red,
+      // green and blue show three different places and it all turns rainbow.
+      spread = uR * spread * (uGlass.w * .6);
+#ifdef FULL
+      vec3 a = rd + spread * (j - 1.), b = rd + spread * (j + 1.), g = rd + spread * j;
+#else
+      vec3 a = rd - spread, b = rd + spread;
+#endif
+      if (a.z < -.2 && b.z < -.2) {
+        c.r = linear1(textureLod(uB, (p.xy + a.xy * (gap / a.z)) * pm + .5, lod).r);
+        c.b = linear1(textureLod(uB, (p.xy + b.xy * (gap / b.z)) * pm + .5, lod).b);
+#ifdef FULL
+        c.g = linear1(textureLod(uB, (p.xy + g.xy * (gap / g.z)) * pm + .5, lod).g);
+#endif
+      }
+    }
+#ifdef SHADOW
+    c *= shade(h);
+#endif
+  }
+  if (far > 0.) c = mix(c, lights(rd, le), far);
+  o = vec4(min(c * thr * exp(-len * uLook.y * vec3(1.6, .55, .75)) + first, vec3(4.)), 1.);
+}
+`;
+// The picture on its own, over the whole screen. Copied as it is.
+var BACK = `precision highp float;
+uniform mediump sampler2D uB;uniform vec4 uAt;out mediump vec4 o;
+#ifdef SHADOW
+precision highp sampler2D;uniform sampler2D uD;uniform mat3 uR;uniform vec4 uMap,uLook,uPic;uniform float uShadow;
+mediump float shade(vec2 h) {
+  vec3 q = vec3(h, -uLook.x) * uR, l = vec3(-.27017, .57893, .76930) * uR;
+  vec2 k = (q.xy - l.xy * (q.z / l.z)) * uMap.xy + uMap.zw, kk = abs(k - .5);
+  if (max(kk.x, kk.y) > .5) return 1.;
+  float d = textureLod(uD, k, 2.).x;
+  return 1. - uShadow * (smoothstep(-.05, .05, d) * .34 - smoothstep(.03, .14, d) * .22);
+}
+mediump vec3 linear(mediump vec3 c){return c*(c*(c*.305306+.682171)+.0125229);}
+#endif
+void main(){vec2 u=gl_FragCoord.xy*uAt.xy+uAt.zw;mediump vec3 c=texture(uB,u).rgb;
+#ifdef SHADOW
+c=linear(c)*shade((u-.5)/uPic.xy);c=mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055,step(.0031308,c));
+#endif
+o=vec4(c,1.);}`;
+// The glass laid over it, only where the word is.
+var OVER = `precision highp float;
+uniform highp sampler2D uT;uniform mediump sampler2D uB;uniform vec4 uAt,uTo;out mediump vec4 o;
+#ifdef SHADOW
+precision highp sampler2D;uniform sampler2D uD;uniform mat3 uR;uniform vec4 uMap,uLook,uPic;uniform float uShadow;
+mediump float shade(vec2 h) {
+  vec3 q = vec3(h, -uLook.x) * uR, l = vec3(-.27017, .57893, .76930) * uR;
+  vec2 k = (q.xy - l.xy * (q.z / l.z)) * uMap.xy + uMap.zw, kk = abs(k - .5);
+  if (max(kk.x, kk.y) > .5) return 1.;
+  float d = textureLod(uD, k, 2.).x;
+  return 1. - uShadow * (smoothstep(-.05, .05, d) * .34 - smoothstep(.03, .14, d) * .22);
+}
+#endif
+float h(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+mediump vec3 linear(mediump vec3 c){return c*(c*(c*.305306+.682171)+.0125229);}
+void main(){vec4 g=texture(uT,gl_FragCoord.xy*uTo.xy);if(g.a<.002)discard;vec3 c=g.rgb;
+if(g.a<.998){vec2 u=gl_FragCoord.xy*uAt.xy+uAt.zw;mediump vec3 b=linear(texture(uB,u).rgb);
+#ifdef SHADOW
+b*=shade((u-.5)/uPic.xy);
+#endif
+c+=b*(1.-g.a);}
+c=mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055,step(.0031308,c));o=vec4(c+(h(gl_FragCoord.xy)-.5)/255.,1.);}`;
+var gl, canHalf, par, aniso, progs, fieldTex, edgeTex, backTex, cubeTex, moveTex, stillTex, moveFb, stillFb;
 function program(fs) {
   var p = gl.createProgram();
   [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]].forEach(function (s) { var o = gl.createShader(s[0]); gl.shaderSource(o, s[1]); gl.compileShader(o); gl.attachShader(p, o); p.sh = o; });
   gl.linkProgram(p); p.u = {};
   return p;
 }
+// Made the first time it's needed. Only the pictures with a shadow need the
+// versions with a shadow.
+function prog(kind, shadow) {
+  var k = kind + (shadow ? 1 : 0), sh = shadow ? '#define SHADOW\n' : '', v = '#version 300 es\n';
+  if (!progs[k]) progs[k] = program(kind === 'fast' ? v + sh + '#define EVENTS 7\n#define STEPS 64\n#define EPS .001\n' + FS : kind === 'full' ? v + sh + '#define FULL\n#define EVENTS 9\n#define STEPS 120\n#define EPS .0003\n' + FS : v + sh + (kind === 'back' ? BACK : OVER));
+  return progs[k];
+}
+function ready(p) { return p.ok || !par || gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR); }
 function use(p) {
   if (!p.ok) {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getShaderInfoLog(p.sh) || gl.getProgramInfoLog(p));
     for (var i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { var a = gl.getActiveUniform(p, i); p.u[a.name] = gl.getUniformLocation(p, a.name); }
+    gl.useProgram(p); [['uD', 0], ['uB', 1], ['uT', 2], ['uN', 3], ['uE', 4]].forEach(function (t) { if (p.u[t[0]]) gl.uniform1i(p.u[t[0]], t[1]); });
     p.ok = true;
   }
   gl.useProgram(p); return p.u;
 }
-var fast = program('#version 300 es\n#define EVENTS 7\n#define STEPS 30\n' + FS);
-var full = program('#version 300 es\n#define FULL\n#define EVENTS 9\n#define STEPS 60\n' + FS);
-var show = program(SHOW);
-gl.bindVertexArray(gl.createVertexArray());
-function tex(unit, min, wrap) { var t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, min); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap); return t; }
-var fieldTex = tex(0, gl.LINEAR_MIPMAP_LINEAR, gl.CLAMP_TO_EDGE), backTex = tex(1, gl.LINEAR_MIPMAP_LINEAR, gl.MIRRORED_REPEAT), sumTex = tex(2, gl.LINEAR, gl.CLAMP_TO_EDGE);
-var aniso = gl.getExtension('EXT_texture_filter_anisotropic');
-if (aniso) { gl.activeTexture(gl.TEXTURE1); gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4); }
-var fb = gl.createFramebuffer(), sumW = 0, sumH = 0;
+function tex(unit, min, wrap, kind) { var t = gl.createTexture(), k = kind || gl.TEXTURE_2D; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(k, t); gl.texParameteri(k, gl.TEXTURE_MIN_FILTER, min); gl.texParameteri(k, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(k, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(k, gl.TEXTURE_WRAP_T, wrap); return t; }
+function start() {
+  canHalf = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+  par = gl.getExtension('KHR_parallel_shader_compile'); aniso = gl.getExtension('EXT_texture_filter_anisotropic'); progs = {}; roomW = roomH = 0;
+  gl.disable(gl.DITHER); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.bindVertexArray(gl.createVertexArray());
+  fieldTex = tex(0, gl.LINEAR, gl.CLAMP_TO_EDGE); backTex = tex(1, gl.LINEAR_MIPMAP_LINEAR, gl.MIRRORED_REPEAT); edgeTex = tex(3, gl.LINEAR, gl.CLAMP_TO_EDGE);
+  cubeTex = tex(4, gl.LINEAR_MIPMAP_LINEAR, gl.CLAMP_TO_EDGE, gl.TEXTURE_CUBE_MAP);
+  moveTex = tex(2, gl.LINEAR, gl.CLAMP_TO_EDGE); stillTex = tex(2, gl.LINEAR, gl.CLAMP_TO_EDGE); moveFb = gl.createFramebuffer(); stillFb = gl.createFramebuffer();
+  cubeWait = function (d) {
+    cubeWait = null; gl.activeTexture(gl.TEXTURE4);
+    for (var f = 0; f < 6; f++) gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + f, 0, gl.R8, 64, 64, 0, gl.RED, gl.UNSIGNED_BYTE, d.subarray(f * 4096, f * 4096 + 4096));
+    gl.generateMipmap(gl.TEXTURE_CUBE_MAP); info.lights = true; wake();
+  };
+  if (cubeData) cubeWait(cubeData); else if (worker) worker.postMessage({ cube: 64 }); else cubeWait(cubeData = lightCube(64));
+  prog('fast', shadowOn() > 0); prog('back', shadowOn() > 0); prog('over', shadowOn() > 0);
+}
+function sendShape() {
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fieldTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, shape.W, shape.H, 0, gl.RED, gl.HALF_FLOAT, shape.o.d);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); shape.mips = false;
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, edgeTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, shape.W, shape.H, 0, gl.RG, gl.HALF_FLOAT, shape.o.n);
+}
+function shadowOn() { return S.shadow >= 0 ? S.shadow : S.back === 'type' || S.back === 'lines' ? 1 : 0; }
 
 /* ── the picture behind the word ───────────────────────────────────── */
-var back = { w: 1, h: 1, avg: [.5, .5, .5], video: null };
+var back = { w: 1, h: 1, avg: [.5, .5, .5], video: null, src: null, fresh: false };
 function setBack(src, w, h) {
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, backTex);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.generateMipmap(gl.TEXTURE_2D);
-  back.w = w; back.h = h;
+  // The next frame of a video fits in the room the last one had.
+  if (back.video && back.src === src && back.w === w && back.h === h) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  gl.generateMipmap(gl.TEXTURE_2D); back.w = w; back.h = h; back.src = src;
 }
-var dot = document.createElement('canvas'); dot.width = dot.height = 4; var dcx = dot.getContext('2d', { willReadFrequently: true });
-function average(src) { dcx.drawImage(src, 0, 0, 4, 4); var p = dcx.getImageData(0, 0, 4, 4).data, s = [0, 0, 0]; for (var i = 0; i < 64; i++) if (i % 4 < 3) s[i % 4] += Math.pow(p[i] / 255, 2.2) / 16; back.avg = s.map(function (v) { return .07 + v; }); }
+// The overall colour of a picture, which tints the light around the word.
+function average(src) {
+  var t = document.createElement('canvas'); t.width = t.height = 4; var c = t.getContext('2d', { willReadFrequently: true }); c.drawImage(src, 0, 0, 4, 4);
+  var p = c.getImageData(0, 0, 4, 4).data, s = [0, 0, 0]; for (var i = 0; i < 64; i++) if (i % 4 < 3) s[i % 4] += Math.pow(p[i] / 255, 2.2) / 16;
+  return s.map(function (v) { return .07 + v; });
+}
+// Worked out once for the ones that come with the page.
+var AVG = { photo: [.0776, .0751, .0777], sea: [.452, .2943, .323], type: [.9649, .4762, .3909], lines: [.5215, .5136, .4872] };
+// Decoded off the main thread, and no bigger than this screen can show.
+function openPicture(blob) {
+  function plain() {
+    var im = new Image(); im.src = URL.createObjectURL(blob);
+    return im.decode().then(function () { var q = Math.min(1, 2560 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * q); c.height = Math.round(im.height * q); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(im.src); return c; });
+  }
+  if (!window.createImageBitmap) return plain();
+  return createImageBitmap(blob).then(function (b) {
+    var k = Math.min(Math.max(cv.width / b.width, cv.height / b.height), 4096 / Math.max(b.width, b.height));
+    if (k > .85) return b;
+    return createImageBitmap(b, { resizeWidth: Math.round(b.width * k), resizeHeight: Math.round(b.height * k), resizeQuality: 'high' }).then(function (c) { b.close(); return c; }, function () { return b; });
+  }).catch(plain);
+}
 function drawn(kind, W, H) {
   var c = document.createElement('canvas'); c.width = W; c.height = H; var g = c.getContext('2d'), k = Math.min(W, H) / 1000, x, y, i;
   if (kind === 'type') {
@@ -402,117 +535,202 @@ function drawn(kind, W, H) {
   }
   return c;
 }
-var pics = {}, BACKS = [['type', 'Type'], ['sea', 'Sunset'], ['photo', 'Flowers'], ['lines', 'Lines']];
+var BACKS = [['type', 'Type'], ['sea', 'Sunset'], ['photo', 'Flowers'], ['lines', 'Lines']], photo = null, backId = 0;
 function chooseBack(k) {
-  S.back = k; if (back.video) { back.video.pause(); back.video = null; }
+  var id = ++backId; S.back = k; if (back.video) { back.video.pause(); URL.revokeObjectURL(back.video.src); back.video = null; }
   document.querySelectorAll('.sw').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.k === k); });
-  if (k === 'photo') { var im = new Image(); im.src = 'blossom.jpg'; return im.decode().then(function () { if (S.back === k) { setBack(im, im.width, im.height); average(im); wake(); } }); }
+  if (k === 'photo') return (photo = photo || fetch('blossom.jpg').then(function (r) { return r.blob(); })).then(openPicture).then(function (b) { if (id === backId) { setBack(b, b.width, b.height); back.avg = AVG.photo; wake(); } }, function () { photo = null; if (id === backId) chooseBack('sea'); });
   if (k === 'own') return Promise.resolve();
   var pr = Math.min(devicePixelRatio || 1, 2), W = Math.min(2560, Math.round(innerWidth * pr)), H = Math.round(W * innerHeight / innerWidth); if (H > 2560) { W = Math.round(W * 2560 / H); H = 2560; }
-  var c = drawn(k, W, H); setBack(c, W, H); average(c); wake(); return Promise.resolve();
+  setBack(drawn(k, W, H), W, H); back.avg = AVG[k]; wake(); return Promise.resolve();
 }
 function ownFile(f) {
-  if (!f) return; var url = URL.createObjectURL(f);
+  if (!f) return;
   if (/^video/.test(f.type)) {
-    var v = document.createElement('video'); v.muted = v.loop = v.playsInline = true; v.src = url;
-    v.play().then(function () { chooseBack('own'); back.video = v; average(v); wake(); }, function () { alert('This browser can\'t play that video.'); });
-  } else {
-    var im = new Image(); im.src = url; im.decode().then(function () {
-      var k = Math.min(1, 2560 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-      chooseBack('own'); setBack(c, c.width, c.height); average(c); wake(); }, function () { alert('That file isn\'t a picture this browser can open.'); });
-  }
+    var v = document.createElement('video'); v.muted = v.loop = v.playsInline = true; v.src = URL.createObjectURL(f);
+    v.play().then(function () {
+      chooseBack('own'); back.video = v; back.avg = average(v); back.fresh = true; wake();
+      // Only when the video has a new frame, not every time the screen draws.
+      if (v.requestVideoFrameCallback) (function next() { v.requestVideoFrameCallback(function () { if (back.video !== v) return; back.fresh = true; wake(); next(); }); })();
+    }, function () { alert('This browser can\'t play that video.'); });
+  } else openPicture(f).then(function (b) { chooseBack('own'); setBack(b, b.width, b.height); back.avg = average(b); wake(); }).catch(function () { alert('That file isn\'t a picture this browser can open.'); });
 }
 
 /* ── drawing ───────────────────────────────────────────────────────── */
-var view = { yaw: S.yaw, pitch: S.pitch, t: 0 }, held = false, raf = 0, still = 0, scale = 1, last = 0, slow = 0, quick = 0, lastMove = 0, flip = false, moved = false;
-var STILL = Math.round(num('samples', 32)), PR = 1, LOCK = num('lock', 0);   // lock=1 holds the full number of pixels, for measuring
-function wake() { still = 0; if (!raf) { last = 0; raf = requestAnimationFrame(frame); } }
+var view = { yaw: S.yaw, pitch: S.pitch, t: 0 }, held = false, raf = 0, last = 0, lastMove = -1e9, dirty = true;
+var STILL = Math.round(num('samples', 24)), LOCK = num('lock', 0);   // lock=1 holds the full number of dots, for measuring
+var still = 0, band = 0, bands = 1, fence = null, scale = LOCK || (matchMedia('(pointer: coarse)').matches ? .8 : 1);
+// Something changed, draw it. moved() is for things that change on every
+// frame, like a finger. wake() is for things that change once.
+function wake() { dirty = true; still = 0; band = 0; if (!raf) { last = 0; raf = requestAnimationFrame(frame); } }
+function moved() { lastMove = performance.now(); wake(); }
+
+var fit = { key: '', dist: 1, tan: 1 }, C = { R: new Float32Array(9), eye: [0, 0, 0], tan: 1, dist: 1, gap: 1 };
 function cam() {
-  var a = view.yaw * Math.PI / 180, b = view.pitch * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+  var a = view.yaw * Math.PI / 180, b = view.pitch * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), R = C.R;
   // column by column, turn around the upright axis first, then tip
-  var R = [ca, sa * sb, -sa * cb, 0, cb, sb, sa, -ca * sb, ca * cb], tan = Math.tan(S.persp * Math.PI / 360), asp = cv.width / cv.height;
-  // The word turns around its own middle, and its middle is always the middle
-  // of the screen. All that's worked out here is how far back to stand so the
-  // whole word fits, seen from the angle it opens at. It doesn't change while
-  // it turns: that made it slide around instead of turning on the spot.
-  var ya = START.yaw * Math.PI / 180, pa = START.pitch * Math.PI / 180, dist = 0, fx = (asp < 1 ? .88 : .84) * asp * tan, fy = .66 * tan;
-  for (var i = 0; i < 8; i++) {
-    var X = shape.w / 2 * (i & 1 ? 1 : -1), Y = shape.h / 2 * (i & 2 ? 1 : -1), Z = S.depth / 2 * (i & 4 ? 1 : -1), z1 = Z * Math.cos(ya) - X * Math.sin(ya);
-    var wx = X * Math.cos(ya) + Z * Math.sin(ya), wy = Y * Math.cos(pa) - z1 * Math.sin(pa), wz = Y * Math.sin(pa) + z1 * Math.cos(pa);
-    dist = Math.max(dist, wz + Math.abs(wx) / fx, wz + Math.abs(wy) / fy);
+  R[0] = ca; R[1] = sa * sb; R[2] = -sa * cb; R[3] = 0; R[4] = cb; R[5] = sb; R[6] = sa; R[7] = -ca * sb; R[8] = ca * cb;
+  var asp = cv.width / cv.height, key = S.persp + ' ' + S.zoom + ' ' + S.depth + ' ' + asp;
+  if (fit.key !== key) {
+    fit.key = key; var tan = Math.tan(S.persp * Math.PI / 360);
+    // The word turns around its own middle, and its middle is always the
+    // middle of the screen. All that's worked out here is how far back to
+    // stand so the whole word fits, seen from the angle it opens at. It
+    // doesn't change while it turns: that made it slide around instead of
+    // turning on the spot.
+    var ya = START.yaw * Math.PI / 180, pa = START.pitch * Math.PI / 180, dist = 0, fx = (asp < 1 ? .88 : .84) * asp * tan, fy = .66 * tan;
+    for (var i = 0; i < 8; i++) {
+      var X = shape.w / 2 * (i & 1 ? 1 : -1), Y = shape.h / 2 * (i & 2 ? 1 : -1), Z = S.depth / 2 * (i & 4 ? 1 : -1), z1 = Z * Math.cos(ya) - X * Math.sin(ya);
+      var wx = X * Math.cos(ya) + Z * Math.sin(ya), wy = Y * Math.cos(pa) - z1 * Math.sin(pa), wz = Y * Math.sin(pa) + z1 * Math.cos(pa);
+      dist = Math.max(dist, wz + Math.abs(wx) / fx, wz + Math.abs(wy) / fy);
+    }
+    dist /= S.zoom;
+    // Zoomed in far, the eye would end up inside the glass when the word turns
+    // its end to you. From there on it zooms like a camera lens instead.
+    var near = Math.hypot(shape.w, shape.h) * .56; if (dist < near) { tan *= dist / near; dist = near; }
+    fit.dist = dist; fit.tan = tan;
   }
-  dist /= S.zoom;
-  // Zoomed in far, the eye would end up inside the glass when the word turns
-  // its end to you. From there on it zooms like a camera lens instead.
-  var near = Math.hypot(shape.w, shape.h) * .56; if (dist < near) { tan *= dist / near; dist = near; }
-  return { R: R, tan: tan, dist: dist, eye: [R[2] * dist, R[5] * dist, R[8] * dist] };
+  C.tan = fit.tan; C.dist = fit.dist; C.eye[0] = R[2] * fit.dist; C.eye[1] = R[5] * fit.dist; C.eye[2] = R[8] * fit.dist; C.gap = S.gap + shape.w * .3 * sa * sa;
+  return C;
 }
-function trace(P, W, H, jx, jy, seed) {
-  var u = use(P), c = cam();
-  gl.uniform1i(u.uF, 0); gl.uniform1i(u.uB, 1); gl.uniform2f(u.uRes, W, H); gl.uniform2f(u.uHalf, shape.hx, shape.hy);
-  var va = W / H, ia = back.w / back.h; gl.uniform2f(u.uCover, va > ia ? 1 : va / ia, va > ia ? ia / va : 1);
-  gl.uniformMatrix3fv(u.uR, false, c.R); gl.uniform3f(u.uCam, c.eye[0], c.eye[1], c.eye[2]);
-  gl.uniform1f(u.uTan, c.tan); gl.uniform1f(u.uDist, c.dist);
-  // picture dots per screen dot, and per unit of distance at the picture
-  var gapNow = S.gap + shape.w * .3 * Math.pow(Math.sin(view.yaw * Math.PI / 180), 2), dots = back.h * (va > ia ? ia / va : 1);
-  gl.uniform1f(u.uLod, Math.max(0, Math.log2(dots / H))); gl.uniform1f(u.uTexel, dots / (2 * (c.dist + gapNow) * c.tan)); gl.uniform1f(u.uGap, gapNow);
-  gl.uniform1f(u.uH, S.depth / 2); gl.uniform1f(u.uRr, Math.max(.004, Math.min(S.round, S.depth / 2)));
-  gl.uniform1f(u.uIor, S.ior); gl.uniform1f(u.uFringe, S.fringe); gl.uniform1f(u.uFrost, S.frost); gl.uniform1f(u.uTint, S.tint); gl.uniform1f(u.uShine, S.shine); gl.uniform1f(u.uShadow, S.shadow >= 0 ? S.shadow : S.back === 'type' || S.back === 'lines' ? 1 : 0); gl.uniform3fv(u.uAvg, back.avg);
-  // On a phone the panel covers the lower half, so the word moves up.
-  if (u.uJit) gl.uniform2f(u.uJit, jx, jy - (panel && innerWidth <= 640 && panel.classList.contains('open') ? H * .2 : 0)); if (u.uSeed) gl.uniform1f(u.uSeed, seed);
-  gl.viewport(0, 0, W, H); gl.drawArrays(gl.TRIANGLES, 0, 3);
+// The part of the screen the word can be in, from its eight corners.
+function bounds(W, H, out) {
+  var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, R = C.R, asp = cv.width / cv.height, up = lift * 2;
+  for (var i = 0; i < 8; i++) {
+    var x = (shape.w / 2 + .01) * (i & 1 ? 1 : -1), y = (shape.h / 2 + .01) * (i & 2 ? 1 : -1), z = (S.depth / 2 + .01) * (i & 4 ? 1 : -1);
+    var far = Math.max(.02, C.dist - (R[2] * x + R[5] * y + R[8] * z)) * C.tan, u = (R[0] * x + R[3] * y + R[6] * z) / far / asp, v = (R[1] * x + R[4] * y + R[7] * z) / far + up;
+    x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v);
+  }
+  out[0] = Math.min(W, Math.max(0, Math.floor((x0 * .5 + .5) * W) - 2)); out[1] = Math.min(H, Math.max(0, Math.floor((y0 * .5 + .5) * H) - 2));
+  out[2] = Math.max(out[0], Math.min(W, Math.ceil((x1 * .5 + .5) * W) + 2)); out[3] = Math.max(out[1], Math.min(H, Math.ceil((y1 * .5 + .5) * H) + 2));
+  return out;
 }
-function target(W, H) {
-  if (W === sumW && H === sumH) return false; sumW = W; sumH = H; gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, sumTex);
-  if (canHalf) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sumTex, 0); return true;
+var lift = 0, cover = [1, 1];   // on a phone the panel covers the lower half, so everything moves up
+function aim() {
+  var va = cv.width / cv.height, ia = back.w / back.h; cover[0] = va > ia ? 1 : va / ia; cover[1] = va > ia ? ia / va : 1;
+  lift = panel && innerWidth <= 640 && panel.classList.contains('open') ? .2 : 0; cam();
+  if (shadowOn() > 0 && !shape.mips) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fieldTex); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); shape.mips = true; }
+}
+function common(u, sh) {
+  if (u.uR) gl.uniformMatrix3fv(u.uR, false, C.R);
+  if (u.uMap) gl.uniform4f(u.uMap, .5 / shape.hx, -.5 / shape.hy, .5, .5);
+  if (u.uLook) gl.uniform4f(u.uLook, C.gap, S.tint, S.shine, S.frost);
+  if (u.uShadow) gl.uniform1f(u.uShadow, sh);
+}
+function trace(kind, W, H, jx, jy, seed, sh) {
+  var u = use(prog(kind, sh > 0)), asp = cv.width / cv.height, far = (C.dist + C.gap) * C.tan, dots = back.h * cover[1], rr = Math.max(.004, Math.min(S.round, S.depth / 2));
+  common(u, sh);
+  gl.uniform3f(u.uCam, C.eye[0], C.eye[1], C.eye[2]); gl.uniform3f(u.uHalf, shape.w / 2 + .006, shape.h / 2 + .006, S.depth / 2 + .002);
+  gl.uniform4f(u.uRay, 2 * C.tan * asp / W, 2 * C.tan / H, C.tan * asp * (2 * jx / W - 1), C.tan * (2 * jy / H - 1 - lift * 2));
+  gl.uniform4f(u.uPic, .5 / far / asp, .5 / far, Math.max(0, Math.log2(dots / cv.height)), Math.pow(dots / (2 * far), 2)); gl.uniform2f(u.uCover, cover[0], cover[1]);
+  gl.uniform4f(u.uGlass, S.depth / 2 - rr, rr, S.ior, S.fringe); gl.uniform3fv(u.uAvg, back.avg); if (u.uSeed) gl.uniform1f(u.uSeed, seed);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 function halton(i, b) { var f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; }
-function present() { gl.bindFramebuffer(gl.FRAMEBUFFER, null); var u = use(show); gl.uniform1i(u.uT, 2); gl.uniform2f(u.uRes, cv.width, cv.height); gl.viewport(0, 0, cv.width, cv.height); gl.drawArrays(gl.TRIANGLES, 0, 3); }
-function frame(now) {
-  raf = 0; if (!shape) return;
-  // The graphics chip prepares its programs in the background. Asking too early would freeze the page.
-  if (!ready(fast) || !ready(show)) { raf = requestAnimationFrame(frame); return; }
-  var dt = last ? Math.min(100, now - last) : 16.7, moving = false; last = now;
-  if (held) moving = true;
-  else if (intro >= 0) {
-    // Opens standing still. Then one slow turn to the side and back, on one
-    // axis, so you can see it's solid and that it turns.
-    intro += dt / 1000; var q = (intro - .7) / 2.6;
-    if (q >= 1) { intro = -1; view.yaw = S.yaw; } else if (q > 0) { view.yaw = S.yaw + 26 * (.5 - .5 * Math.cos(q * 2 * Math.PI)); hint(); }
-    if (q > 0) moving = true;
-  }
-  else if (S.turn) { view.t += dt / 1000; view.yaw = S.yaw + Math.sin(view.t * .55) * 34; moving = true; }
-  if (back.video) { if (back.video.readyState > 1) setBack(back.video, back.video.videoWidth, back.video.videoHeight); moving = true; }
-  if (now - lastMove < 140 || !ready(full)) moving = true;
-  gl.disable(gl.BLEND);
-  if (moving) {
-    // Too slow for the screen: fewer pixels while it moves. Full size again
-    // the moment it stops.
-    if (dt > 21) { slow++; quick = 0; } else { quick++; if (quick > 20) slow = 0; }
-    if (LOCK) scale = LOCK; else if (slow > 4 && scale > .36) { scale = Math.max(.35, scale * .84); slow = 0; } else if (quick > 150 && scale < 1) { scale = Math.min(1, scale * 1.1); quick = 0; }
-    var W = Math.max(2, Math.round(cv.width * scale)), H = Math.max(2, Math.round(cv.height * scale));
-    var fresh = target(W, H); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-    // Each frame looks from a hair to one side and mixes with the one before,
-    // which smooths the edges without tracing anything twice.
-    flip = !flip; if (!fresh && moved) { gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, .6); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); }
-    trace(fast, W, H, flip ? .25 : -.25, flip ? -.25 : .25, 0); gl.disable(gl.BLEND); present(); still = 0; moved = true;
-  } else {
-    target(cv.width, cv.height); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-    if (still) { gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, 1 / (still + 1)); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); }
-    trace(full, cv.width, cv.height, halton(still + 1, 2) - .5, halton(still + 1, 3) - .5, still + 1); gl.disable(gl.BLEND); present(); still++; moved = false;
-  }
-  info.scale = Math.round(scale * 100) / 100; info.frames = (info.frames || 0) + 1;
-  if (moving || still < STILL || intro >= 0) raf = requestAnimationFrame(frame); else info.settled = true;
+
+// Room for the glass on its own. Made once per window size, never while
+// something moves.
+var roomW = 0, roomH = 0, box = [0, 0, 0, 0], old = [0, 0, 0, 0], place = [0, 0, 0, 0], flip = false, mixing = 0;
+function room() {
+  if (roomW === cv.width && roomH === cv.height) return; roomW = cv.width; roomH = cv.height; gl.activeTexture(gl.TEXTURE2);
+  [[moveTex, moveFb, gl.SRGB8_ALPHA8, gl.UNSIGNED_BYTE], [stillTex, stillFb, canHalf ? gl.RGBA16F : gl.SRGB8_ALPHA8, canHalf ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE]].forEach(function (t) {
+    gl.bindTexture(gl.TEXTURE_2D, t[0]); gl.texImage2D(gl.TEXTURE_2D, 0, t[2], roomW, roomH, 0, gl.RGBA, t[3], null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t[1]); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t[0], 0);
+  });
+  mixing = 0;
 }
-function size() {
-  PR = Math.min(devicePixelRatio || 1, 2); var w = Math.round(innerWidth * PR), h = Math.round(innerHeight * PR);
-  if (w === cv.width && h === cv.height) return; cv.width = w; cv.height = h;
-  if (S.back !== 'photo' && S.back !== 'own') chooseBack(S.back); wake();
+function wipe(x0, y0, x1, y1) { if (x1 > x0 && y1 > y0) { gl.scissor(x0, y0, x1 - x0, y1 - y0); gl.clear(gl.COLOR_BUFFER_BIT); } }
+function mix(k) { gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, k); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); }
+
+// Picture first, then the glass on top of it, only where the glass is. The
+// picture is always at full size, however few dots the glass is using.
+function present(t, k, sh) {
+  var W = cv.width, H = cv.height, far = (C.dist + C.gap) * C.tan;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, t);
+  ['back', 'over'].forEach(function (kind) {
+    var u = use(prog(kind, sh > 0)); common(u, sh);
+    gl.uniform4f(u.uAt, cover[0] / W, -cover[1] / H, .5 - cover[0] * .5, .5 + cover[1] * (.5 + lift));
+    if (u.uPic) gl.uniform4f(u.uPic, .5 / far / (W / H) * cover[0], -.5 / far * cover[1], 0, 0);
+    if (u.uTo) { gl.uniform4f(u.uTo, k / roomW, k / roomH, 0, 0); bounds(W, H, place); gl.enable(gl.SCISSOR_TEST); gl.scissor(place[0], place[1], place[2] - place[0], place[3] - place[1]); }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  });
+  gl.disable(gl.SCISSOR_TEST); info.frames = (info.frames || 0) + 1;
 }
 
-addEventListener('keydown', function () { document.documentElement.classList.add('keys'); });
-addEventListener('pointerdown', function () { document.documentElement.classList.remove('keys'); }, true);
+// Keeps up by using fewer dots for the glass while it moves. Looks at a few
+// frames, not at one, and after a size turned out too much it waits longer
+// before trying it again.
+var pace = { best: 16.7, slow: 0, good: 0, wait: 90, fails: 0 };
+function keepUp(dt) {
+  if (LOCK || !dt || dt > 250) return;
+  if (dt > 5) pace.best += (Math.min(dt, 17.5) - pace.best) * (dt < pace.best ? .3 : .01);
+  var late = dt > pace.best * 1.45; pace.slow = Math.max(0, pace.slow + (late ? 1 : -.12)); pace.good = late ? 0 : pace.good + 1;
+  if (pace.slow >= 2.5 && scale > .36) { scale = Math.max(.35, scale * (dt > pace.best * 2.6 ? .7 : .84)); if (pace.fails++) pace.wait = Math.min(1200, pace.wait * 2); pace.slow = pace.good = mixing = 0; }
+  else if (pace.good > pace.wait && scale < 1) { scale = Math.min(1, scale * 1.1); pace.good = mixing = 0; }
+}
+
+function frame(now) {
+  raf = 0; if (shown) { shown = false; numbers(); }
+  if (!shape || !(back.src || back.video) || !info.lights || gl.isContextLost()) return;
+  var sh = shadowOn(), dt = last ? now - last : 0; last = now;
+  // The graphics chip prepares its programs in the background. Asking too
+  // early would freeze the page.
+  if (!ready(prog('fast', sh > 0)) || !ready(prog('back', sh > 0)) || !ready(prog('over', sh > 0))) { raf = requestAnimationFrame(frame); return; }
+  if (intro >= 0) {
+    // Opens standing still. Then one slow turn to the side and back, on one
+    // axis, so you can see it's solid and that it turns.
+    intro += Math.min(dt, 50) / 1000; var q = (intro - .9) / 2.6;
+    if (q >= 1) { intro = -1; view.yaw = S.yaw; } else if (q > 0) { view.yaw = S.yaw + 26 * (.5 - .5 * Math.cos(q * 2 * Math.PI)); hint(); }
+    if (q > 0) { lastMove = now; dirty = true; }
+  } else if (S.turn && !held) { view.t += Math.min(dt, 100) / 1000; view.yaw = S.yaw + Math.sin(view.t * .55) * 34; lastMove = now; dirty = true; }
+  if (back.video && back.video.readyState > 1 && (back.fresh || !back.video.requestVideoFrameCallback)) { setBack(back.video, back.video.videoWidth, back.video.videoHeight); back.fresh = false; lastMove = now; dirty = true; }
+  var moving = now - lastMove < 120 || !ready(prog('full', sh > 0));
+  if (moving) {
+    keepUp(dt); still = band = 0;
+    // Nothing new since the last frame means what's on the screen is right.
+    if (dirty || mixing === 1) {
+      aim(); room();
+      var W = Math.max(2, Math.round(cv.width * scale)), H = Math.max(2, Math.round(cv.height * scale));
+      gl.bindFramebuffer(gl.FRAMEBUFFER, moveFb); gl.viewport(0, 0, W, H); bounds(W, H, box); gl.enable(gl.SCISSOR_TEST);
+      // Clear what the word has left behind.
+      if (!mixing) wipe(0, 0, roomW, roomH);
+      else { wipe(old[0], old[1], old[2], Math.min(old[3], box[1])); wipe(old[0], Math.max(old[1], box[3]), old[2], old[3]); wipe(old[0], old[1], Math.min(old[2], box[0]), old[3]); wipe(Math.max(old[0], box[2]), old[1], old[2], old[3]); }
+      // Each frame looks from a hair to one side and mixes with the one
+      // before, which smooths the edges without tracing anything twice. Not
+      // when frames come slowly, because then it leaves a trail.
+      flip = !flip; if (mixing && dt < 30) mix(.6);
+      gl.scissor(box[0], box[1], box[2] - box[0], box[3] - box[1]);
+      trace('fast', W, H, flip ? .25 : -.25, flip ? -.25 : .25, 0, sh); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
+      for (var i = 0; i < 4; i++) old[i] = box[i];
+      present(moveTex, W / cv.width, sh); mixing = dirty && !back.video ? 1 : 2; dirty = false;
+    }
+  } else if (still < STILL) {
+    if (dirty) { aim(); room(); bounds(cv.width, cv.height, box); dirty = false; mixing = 0; still = band = 0; }
+    // One pass can be more than a slow graphics chip does in a frame. Then it
+    // gets cut into strips, so the page still answers right away.
+    if (fence) { var st = gl.clientWaitSync(fence.s, 0, 0); if (st === gl.ALREADY_SIGNALED || st === gl.CONDITION_SATISFIED || st === gl.WAIT_FAILED) { gl.deleteSync(fence.s); if (now - fence.t > 26 && bands < 16 && !LOCK) { band *= 2; bands *= 2; } fence = null; } }
+    if (!fence) {
+      var h = box[3] - box[1], y0 = box[1] + Math.floor(h * band / bands), y1 = box[1] + Math.floor(h * (band + 1) / bands);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, stillFb); gl.viewport(0, 0, cv.width, cv.height); gl.enable(gl.SCISSOR_TEST); gl.scissor(box[0], y0, box[2] - box[0], y1 - y0);
+      if (still) mix(1 / (still + 1));
+      trace('full', cv.width, cv.height, halton(still + 1, 2) - .5, halton(still + 1, 3) - .5, still + 1, sh); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
+      // The moving picture stays up until this one is better than it.
+      if (++band >= bands) { band = 0; still++; if (still >= Math.min(4, STILL)) present(stillTex, 1, sh); }
+      fence = { s: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t: now }; gl.flush();
+    }
+  }
+  info.scale = Math.round(scale * 100) / 100; info.bands = bands; info.settled = !moving && still >= STILL;
+  if (moving || still < STILL || intro >= 0) raf = requestAnimationFrame(frame);
+}
+function size() {
+  var pr = Math.min(devicePixelRatio || 1, 2), w = Math.round(innerWidth * pr), h = Math.round(innerHeight * pr);
+  if (w === cv.width && h === cv.height) return; cv.width = w; cv.height = h; mixing = 0;
+  if (S.back !== 'photo' && S.back !== 'own' && back.src) chooseBack(S.back); wake();
+}
+// Phones take the graphics chip away from pages in the background. When it
+// comes back, start over with what's still in memory.
+cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); });
+cv.addEventListener('webglcontextrestored', function () { fence = null; back.src = null; start(); if (shape) sendShape(); if (back.video) { back.fresh = true; wake(); } else chooseBack(S.back === 'own' ? 'photo' : S.back); });
 
 /* ── opening ───────────────────────────────────────────────────────── */
 var intro = S.turn || Q.get('intro') === '0' || matchMedia('(prefers-reduced-motion: reduce)').matches ? -1 : 0, hinted = false;
@@ -525,16 +743,16 @@ function unhint() { hinted = true; $('hint').classList.remove('on'); }
 
 /* ── turning it ────────────────────────────────────────────────────── */
 var pts = new Map(), pinch = 0;
-cv.addEventListener('pointerdown', function (e) { cv.setPointerCapture(e.pointerId); intro = -1; unhint(); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (S.turn) { S.turn = false; } S.yaw = view.yaw; S.pitch = view.pitch; held = true; cv.classList.add('held'); sync(); wake(); });
+cv.addEventListener('pointerdown', function (e) { cv.setPointerCapture(e.pointerId); intro = -1; unhint(); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (S.turn) { S.turn = false; } S.yaw = view.yaw; S.pitch = view.pitch; held = true; cv.classList.add('held'); sync(); });
 cv.addEventListener('pointermove', function (e) {
   var p = pts.get(e.pointerId); if (!p) return; var dx = e.clientX - p.x, dy = e.clientY - p.y;
-  if (pts.size === 2) { p.x = e.clientX; p.y = e.clientY; var a = Array.from(pts.values()), d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); if (pinch) S.zoom = Math.max(.4, Math.min(4, S.zoom * d / pinch)); pinch = d; sync(); return wake(); }
+  if (pts.size === 2) { p.x = e.clientX; p.y = e.clientY; var a = Array.from(pts.values()), d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); if (pinch) S.zoom = Math.max(.4, Math.min(4, S.zoom * d / pinch)); pinch = d; sync(); return moved(); }
   view.yaw += dx * .4; view.pitch = Math.max(-89, Math.min(89, view.pitch + dy * .4));
-  p.x = e.clientX; p.y = e.clientY; S.yaw = view.yaw; S.pitch = view.pitch; sync(); wake();
+  p.x = e.clientX; p.y = e.clientY; S.yaw = view.yaw; S.pitch = view.pitch; sync(); moved();
 });
-function up(e) { if (!pts.delete(e.pointerId)) return; pinch = 0; if (!pts.size) { held = false; cv.classList.remove('held'); lastMove = performance.now(); wake(); } }
+function up(e) { if (!pts.delete(e.pointerId)) return; pinch = 0; if (!pts.size) { held = false; cv.classList.remove('held'); if (S.turn) wake(); } }
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-cv.addEventListener('wheel', function (e) { e.preventDefault(); S.zoom = Math.max(.4, Math.min(4, S.zoom * Math.exp(-e.deltaY * .0016))); unhint(); lastMove = performance.now(); sync(); wake(); }, { passive: false });
+cv.addEventListener('wheel', function (e) { e.preventDefault(); S.zoom = Math.max(.4, Math.min(4, S.zoom * Math.exp(-e.deltaY * .0016))); unhint(); sync(); moved(); }, { passive: false });
 cv.addEventListener('dblclick', function () { S.yaw = view.yaw = START.yaw; S.pitch = view.pitch = START.pitch; S.zoom = START.zoom; sync(); wake(); });
 cv.addEventListener('keydown', function (e) { var k = { ArrowLeft: [-6, 0], ArrowRight: [6, 0], ArrowUp: [0, -6], ArrowDown: [0, 6] }[e.key]; if (!k) return; e.preventDefault(); S.turn = false; intro = -1; unhint(); S.yaw = view.yaw += k[0]; S.pitch = view.pitch = Math.max(-89, Math.min(89, view.pitch + k[1])); sync(); wake(); });
 
@@ -542,9 +760,12 @@ cv.addEventListener('keydown', function (e) { var k = { ArrowLeft: [-6, 0], Arro
 var SL = [['depth', 'Thickness', .08, .9, .01], ['round', 'Round edges', .01, .25, .005], ['ior', 'Bending', 1, 2.4, .01], ['fringe', 'Colour split', 0, .12, .002], ['frost', 'Frosted', 0, 1, .01], ['tint', 'Tint', 0, 2, .01], ['shine', 'Reflections', 0, 2, .01], ['shadow', 'Shadow', 0, 1.5, .01], ['gap', 'Distance to the picture', .3, 4, .05], ['yaw', 'Turn', -180, 180, 1], ['pitch', 'Tilt', -89, 89, 1], ['zoom', 'Zoom', .4, 4, .01], ['persp', 'Perspective', 6, 90, 1]];
 var panel = $('panel'), els = {};
 panel.innerHTML = '<label>Font<select id="font">' + FONTS.map(function (f) { return '<option value="fonts/' + f[1] + '.woff2">' + f[0] + '</option>'; }).join('') + '</select></label>' + SL.map(function (s) { return '<label>' + s[1] + '<output></output><input type="range" id="s-' + s[0] + '" min="' + s[2] + '" max="' + s[3] + '" step="' + s[4] + '"></label>'; }).join('') + '<div class="row"><button class="btn" id="turn" type="button">Turn by itself</button><button class="btn" id="reset" type="button">Reset</button></div><small id="stat"></small>';
-SL.forEach(function (s) { var i = $('s-' + s[0]); els[s[0]] = i; i.addEventListener('input', function () { S[s[0]] = +i.value; if (s[0] === 'yaw' || s[0] === 'pitch') { S.turn = false; intro = -1; view.yaw = S.yaw; view.pitch = S.pitch; } lastMove = performance.now(); sync(); wake(); }); });
-function sync() {
-  if (!panel.classList.contains('open')) return;
+SL.forEach(function (s) { var i = $('s-' + s[0]); els[s[0]] = i; i.addEventListener('input', function () { S[s[0]] = +i.value; if (s[0] === 'yaw' || s[0] === 'pitch') { S.turn = false; intro = -1; view.yaw = S.yaw; view.pitch = S.pitch; } sync(); moved(); }); });
+// The numbers in the panel follow at most once per frame, and only while you
+// can see them.
+var shown = false;
+function sync() { if (panel.classList.contains('open')) { shown = true; if (!raf) raf = requestAnimationFrame(frame); } }
+function numbers() {
   SL.forEach(function (s) { var v = S[s[0]]; if (s[0] === 'shadow' && v < 0) v = S.back === 'type' || S.back === 'lines' ? 1 : 0; if (s[0] === 'yaw') v = ((v + 180) % 360 + 360) % 360 - 180; els[s[0]].value = v; els[s[0]].previousElementSibling.textContent = s[4] >= 1 ? Math.round(v) + '°' : (+v).toFixed(2); });
   $('turn').setAttribute('aria-pressed', S.turn); $('font').value = S.font;
   $('stat').textContent = 'Shape built in ' + info.buildMs + ' ms, drawing at ' + Math.round((info.scale || 1) * 100) + '% while moving';
@@ -557,12 +778,12 @@ $('text').value = S.text; var tt = 0; $('text').addEventListener('input', functi
 $('own').addEventListener('click', function () { $('file').click(); }); $('file').addEventListener('change', function () { ownFile(this.files[0]); this.value = ''; });
 addEventListener('dragover', function (e) { e.preventDefault(); }); addEventListener('drop', function (e) { e.preventDefault(); ownFile(e.dataTransfer.files[0]); });
 $('swatches').innerHTML = BACKS.map(function (b) { return '<button class="sw" type="button" data-k="' + b[0] + '" aria-label="' + b[1] + ' behind the word" title="' + b[1] + '"></button>'; }).join('');
-document.querySelectorAll('.sw').forEach(function (b) { b.style.backgroundImage = 'url(' + (b.dataset.k === 'photo' ? 'blossom.jpg' : drawn(b.dataset.k, 80, 80).toDataURL()) + ')'; b.addEventListener('click', function () { chooseBack(b.dataset.k); }); });
+document.querySelectorAll('.sw').forEach(function (b) { b.addEventListener('click', function () { chooseBack(b.dataset.k); }); });
 addEventListener('resize', size);
 document.addEventListener('visibilitychange', function () { last = 0; });
 
-window.Glass = { view: view, set: function (k, v) { S[k] = v; if (k === 'yaw' || k === 'pitch') { S.turn = false; intro = -1; view[k] = v; } if (k === 'text' || k === 'font') return build(); if (k === 'back') return chooseBack(v); lastMove = -1e9; wake(); }, cam: cam, report: function () { return Object.assign({}, S, info, { still: still, half: canHalf }); }, wake: wake };
-size(); chooseBack(S.back); build();
+window.Glass = { view: view, set: function (k, v) { S[k] = v; if (k === 'yaw' || k === 'pitch') { S.turn = false; intro = -1; view[k] = v; } if (k === 'text' || k === 'font') return build(); if (k === 'back') return chooseBack(v); lastMove = -1e9; fit.key = ''; wake(); }, cam: function () { fit.key = ''; return cam(); }, gl: function () { return gl; }, report: function () { return Object.assign({}, S, info, { still: still, half: canHalf }); }, wake: wake };
+start(); size(); chooseBack(S.back); build();
 })();
 </script>
 </body>
