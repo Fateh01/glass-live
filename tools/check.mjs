@@ -8,7 +8,8 @@
      cd ~/Desktop/BAG/bench2
      node ../glass-live/tools/check.mjs ../glass-live/index.html
 
-   One line per check. The last line says "all passed", or how many failed. */
+   The first line says which graphics chip it runs on. Then one line per
+   check. The last line says "all passed", or how many failed. */
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -29,7 +30,22 @@ const srv = http.createServer((q, s) => {
   s.writeHead(200, { 'content-type': TYPES[path.extname(p)] || 'application/octet-stream' }); s.end(fs.readFileSync(p));
 }).listen(0);
 const U = `http://localhost:${srv.address().port}/${name}`;
-const b = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'].concat(process.env.SOFTWARE_GL ? ['--enable-unsafe-swiftshader'] : []) });
+// An invisible Chrome often skips the graphics chip and draws on the processor.
+// So this tries to get the real chip, asks which one it got, and says so.
+const args = ['--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'], mac = process.platform === 'darwin' ? ['--use-angle=metal'] : [], soft1 = ['--enable-unsafe-swiftshader'];
+const ways = process.env.CHROME ? [{ executablePath: process.env.CHROME, args: args.concat(soft1) }] : [{ channel: 'chromium', args: args.concat(mac) }, { args: args.concat(mac) }, { channel: 'chrome', args: args.concat(mac) }, { args: args.concat(soft1) }];
+let b, chip = '', soft = true;
+for (const w of ways) {
+  if (b) await b.close(); b = null; chip = '';
+  try {
+    b = await chromium.launch(w); const q = await b.newPage();
+    chip = await q.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return ''; const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; });
+    await q.close();
+  } catch { chip = ''; }
+  soft = !chip || /swiftshader|llvmpipe|software|unknown/i.test(chip); if (!soft) break;
+}
+if (!b) { console.error('Could not start Chrome. In bench2, run: npx playwright install chromium'); process.exit(2); }
+console.log(soft ? 'chip: NONE, drawn on the processor. Speed is not judged.' : 'chip: ' + chip);
 let bad=0;const ok=(n,c,x='')=>{console.log(c?'ok  ':'FAIL',n,x);if(!c)bad++;};
 async function open(q='',o={},init){const c=await b.newContext({viewport:{width:500,height:400},...o});const p=await c.newPage();p.er=[];p.on('pageerror',e=>p.er.push(e.message));p.on('console',m=>{if(m.type()=='error'&&!/404/.test(m.text())||/GL_INVALID|incomplete|feedback/.test(m.text()))p.er.push(m.text().slice(0,160));});if(init)await p.addInitScript(init);await p.goto(U+'?samples=4&'+q);await p.waitForFunction(()=>window.Glass&&Glass.report().map,null,{timeout:20000}).catch(()=>{});return p;}
 const settled=p=>p.waitForFunction(()=>Glass.report().settled,null,{timeout:40000}).then(()=>true,()=>false);const g=p=>p.evaluate(()=>Glass.report());
@@ -57,6 +73,13 @@ p=await open('intro=0',{},()=>{const g=WebGL2RenderingContext.prototype.getExten
 p=await open('intro=0',{},()=>{window.createImageBitmap=undefined;});ok('no createImageBitmap',await settled(p)&&!p.er.length,p.er[0]);await p.close();
 p=await open('intro=0&font=nope.woff2');ok('missing font',await settled(p)&&!p.er.length,p.er[0]);await p.close();
 p=await open('intro=0',{},()=>{const g=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,o){return k==='webgl2'?null:g.call(this,k,o);};});ok('no WebGL2 says so',(await p.textContent('#err')).length>10);await p.close();
+// ── how fast it's back ──
+{p=await b.newPage({viewport:{width:1280,height:800}});p.er=[];p.on('pageerror',e=>p.er.push(e.message));await p.goto(U+'?intro=0');await p.waitForFunction(()=>window.Glass&&Glass.report().settled,null,{timeout:40000});await p.waitForTimeout(300);
+const t=[];for(let i=0;i<5;i++){t.push(await p.evaluate(async()=>{const f=Glass.report().frames,a=performance.now();let one=0;document.getElementById('reset').click();while(performance.now()-a<20000){await new Promise(r=>requestAnimationFrame(r));const r=Glass.report();if(!one&&r.frames>f)one=performance.now()-a;if(one&&r.settled)return [one,performance.now()-a];}return [one,1e9];}));await p.waitForTimeout(150);}
+const mid=k=>t.map(x=>x[k]).sort((a,b)=>a-b)[2];
+if(soft)console.log('SKIP reset speed, no real chip.',mid(0).toFixed(0)+' ms, '+mid(1).toFixed(0)+' ms');else{ok('something on screen right after reset',mid(0)<60,mid(0).toFixed(0)+' ms, limit 60');ok('finished picture after reset',mid(1)<400,mid(1).toFixed(0)+' ms, limit 400');}
+await p.evaluate(()=>{for(let i=0;i<30;i++)Glass.set('yaw',i);});ok('and it stays quiet after',await settled(p)&&!p.er.length,p.er[0]);await p.close();}
+for(const n of [2,4]){p=await open('intro=0&taps='+n);for(let i=0;i<4;i++){await p.evaluate(i=>Glass.set('yaw',i*9),i);await p.waitForTimeout(40);}ok(n+' looks per dot',await settled(p)&&!p.er.length,p.er[0]);await p.close();}
 // ── the opening ──
 p=await b.newPage({viewport:{width:500,height:400}});p.er=[];p.on('pageerror',e=>p.er.push(e.message));await p.goto(U+'?samples=4');await p.waitForFunction(()=>window.Glass&&Glass.report().map);
 {const Y=await p.evaluate(async()=>{const a=[];for(let i=0;i<900;i++){a.push(Glass.view.yaw);if(a.length>5&&Glass.view.yaw===0&&Math.max(...a)>300)break;await new Promise(r=>requestAnimationFrame(r));}return a;});let back=0;for(let i=1;i<Y.length-1;i++)if(Y[i]<Y[i-1]&&Y[i]!==0)back++;ok('opens with one full turn and stops flat',Math.max(...Y)>300&&Y.at(-1)===0&&!back);await p.waitForTimeout(200);ok('then says you can drag it',/on/.test(await p.getAttribute('#hint','class')));ok('and goes quiet',await settled(p)&&!p.er.length);}await p.close();
@@ -64,7 +87,7 @@ p=await b.newPage({viewport:{width:500,height:400}});p.er=[];p.on('pageerror',e=
 ok('no guessing in the shaders',!/[^A-Za-z]texture\(/.test(page.slice(page.indexOf('var VS'),page.indexOf('var gl,'))));
 // ── light paths against a version without shortcuts ──
 {const must=(t,a,c)=>{if(!t.includes(a))throw Error('check.mjs no longer fits the page: '+a);return t.replaceAll(a,c);};
-const count=(t)=>{t=must(t,'int met = 0;','int met = 0; float at0 = 0.;');t=must(t,'        met++;','        met++; if (met == 1) at0 = distance(p, uCam);');t=must(t,'  if (met == 0) { o = vec4(0.); return; }','  o = vec4(at0, float(met), 0., 1.); return;');t=must(t,'[moveTex, moveFb, gl.SRGB8_ALPHA8, gl.UNSIGNED_BYTE]','[moveTex, moveFb, gl.RGBA32F, gl.FLOAT]');t=must(t,'if (mixing && dt < 30) mix(.6);','');return must(t,"trace('fast', W, H, flip ? .25 : -.25, flip ? -.25 : .25, 0, sh);","trace('fast', W, H, 0, 0, 0, sh);if(!window.OUT){const a=new Float32Array(W*H*4);gl.readPixels(0,0,W,H,gl.RGBA,gl.FLOAT,a);window.OUT=a;}");};
+const count=(t)=>{t=must(t,'int met = 0;','int met = 0; float at0 = 0.;');t=must(t,'        met++;','        met++; if (met == 1) at0 = distance(p, uCam);');t=must(t,'  if (met == 0) { o = vec4(0.); return; }','  o = vec4(at0, float(met), 0., 1.); return;');t=must(t,'[moveTex, moveFb, gl.SRGB8_ALPHA8, gl.UNSIGNED_BYTE]','[moveTex, moveFb, gl.RGBA32F, gl.FLOAT]');t=must(t,'else if (taps < 2 && mixing && dt < 30) mix(Math.min(1, .6 + far * .1));','');return must(t,"trace('fast', W, H, o[0], o[1], 0, sh);","trace('fast', W, H, 0, 0, 0, sh);if(!window.OUT){const a=new Float32Array(W*H*4);gl.readPixels(0,0,W,H,gl.RGBA,gl.FLOAT,a);window.OUT=a;}");};
 const fastHead=/#define EVENTS 7\\n#define STEPS \d+\\n#define EPS [\d.]+/,rest=page.match(/#define EVENTS 9\\n(#define STEPS \d+\\n#define EPS [\d.]+)/)[1],jump=page.match(/      else if \(rate > \.05\) go = max\(go, min\([^;]*;/)[0];
 extra['/moving.html']=count(page);extra['/still.html']=count(page.replace(fastHead,'#define EVENTS 7\\n'+rest));extra['/careful.html']=count(must(page.replace(fastHead,'#define EVENTS 7\\n#define STEPS 1500\\n#define EPS .0002'),jump,''));
 const base=U.replace(name,''),sum={moving:[0,0],still:[0,0]};
@@ -73,4 +96,4 @@ for(const k in sum)o.careful.forEach((x,i)=>{if(x||o[k][i])sum[k][0]++;if(Math.a
 const pc=k=>100*sum[k][1]/sum[k][0];ok('light finds the right surface, moving',pc('moving')<.4,pc('moving').toFixed(3)+'% of dots wrong, limit 0.4');ok('light finds the right surface, still',pc('still')<.15,pc('still').toFixed(3)+'% of dots wrong, limit 0.15');}
 const c=await b.newContext({viewport:{width:390,height:700},hasTouch:true,isMobile:true,deviceScaleFactor:2});p=await c.newPage();p.er=[];p.on('pageerror',e=>p.er.push(e.message));await p.goto(U+'?samples=2&intro=0');await p.waitForFunction(()=>window.Glass&&Glass.report().settled,null,{timeout:40000});
 const cd=await c.newCDPSession(p),T=(t,a)=>cd.send('Input.dispatchTouchEvent',{type:t,touchPoints:a});await T('touchStart',[{x:150,y:300,id:0},{x:250,y:300,id:1}]);for(let i=1;i<=6;i++)await T('touchMove',[{x:150-i*8,y:300,id:0},{x:250+i*8,y:300,id:1}]);await T('touchEnd',[]);r=await g(p);ok('pinch zooms',r.zoom>1.5&&r.zoom<2.3,r.zoom);await T('touchStart',[{x:150,y:300,id:3}]);await T('touchMove',[{x:200,y:300,id:3}]);await T('touchEnd',[]);r=await g(p);ok('one finger turns after a pinch',Math.abs(r.yaw-20)<1,r.yaw);await c.close();
-console.log(bad?bad+' FAILED':'all passed');await b.close();srv.close();process.exit(bad?1:0);
+console.log(bad?bad+' FAILED':soft?'all passed, but speed was not judged':'all passed');await b.close();srv.close();process.exit(bad?1:0);
