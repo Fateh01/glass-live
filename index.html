@@ -765,8 +765,10 @@ function frame(now) {
   } else if (S.turn && !held) { view.t += Math.min(dt, 100) / 1000; view.yaw = S.yaw + Math.sin(view.t * .55) * 34; lastMove = now; dirty = true; }
   if (back.video && back.video.readyState > 1 && (back.fresh || !back.video.requestVideoFrameCallback)) { setBack(back.video, back.video.videoWidth, back.video.videoHeight); back.fresh = false; lastMove = now; dirty = true; }
   // Anything that changed gets drawn right now, quick and good enough. The
-  // finished picture follows as soon as nothing moves.
-  var moving = dirty || now - lastMove < 40 || !ready(prog('full', sh > 0));
+  // finished picture follows as soon as nothing moves. Not in the short wait
+  // before the opening turn: that one got thrown away half a second later, and
+  // on my phone it cost two or three late frames in the turn.
+  var moving = dirty || intro >= 0 || now - lastMove < 40 || !ready(prog('full', sh > 0));
   if (moving) {
     keepUp(dt); still = band = 0; restart = true;
     // Nothing new since the last frame means what's on the screen is right.
