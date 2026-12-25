@@ -388,8 +388,10 @@ void main() {
 }
 `;
 // The picture on its own, over the whole screen. Copied as it is.
+// How sharp to look is always given, never left to the chip. Inside an if it
+// may guess, and on my Mac it guessed so blurry that every edge went black.
 var BACK = `precision highp float;
-uniform mediump sampler2D uB;uniform vec4 uAt;out mediump vec4 o;
+uniform mediump sampler2D uB;uniform vec4 uAt;uniform float uSharp;out mediump vec4 o;
 #ifdef SHADOW
 precision highp sampler2D;uniform sampler2D uD;uniform mat3 uR;uniform vec4 uMap,uLook,uPic;uniform float uShadow;
 mediump float shade(vec2 h) {
@@ -401,14 +403,14 @@ mediump float shade(vec2 h) {
 }
 mediump vec3 linear(mediump vec3 c){return c*(c*(c*.305306+.682171)+.0125229);}
 #endif
-void main(){vec2 u=gl_FragCoord.xy*uAt.xy+uAt.zw;mediump vec3 c=texture(uB,u).rgb;
+void main(){vec2 u=gl_FragCoord.xy*uAt.xy+uAt.zw;mediump vec3 c=textureLod(uB,u,uSharp).rgb;
 #ifdef SHADOW
 c=linear(c)*shade((u-.5)/uPic.xy);c=mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055,step(.0031308,c));
 #endif
 o=vec4(c,1.);}`;
 // The glass laid over it, only where the word is.
 var OVER = `precision highp float;
-uniform highp sampler2D uT;uniform mediump sampler2D uB;uniform vec4 uAt,uTo;out mediump vec4 o;
+uniform highp sampler2D uT;uniform mediump sampler2D uB;uniform vec4 uAt,uTo;uniform float uSharp;out mediump vec4 o;
 #ifdef SHADOW
 precision highp sampler2D;uniform sampler2D uD;uniform mat3 uR;uniform vec4 uMap,uLook,uPic;uniform float uShadow;
 mediump float shade(vec2 h) {
@@ -421,8 +423,8 @@ mediump float shade(vec2 h) {
 #endif
 float h(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 mediump vec3 linear(mediump vec3 c){return c*(c*(c*.305306+.682171)+.0125229);}
-void main(){vec4 g=texture(uT,gl_FragCoord.xy*uTo.xy);if(g.a<.002)discard;vec3 c=g.rgb;
-if(g.a<.998){vec2 u=gl_FragCoord.xy*uAt.xy+uAt.zw;mediump vec3 b=linear(texture(uB,u).rgb);
+void main(){vec4 g=textureLod(uT,gl_FragCoord.xy*uTo.xy,0.);if(g.a<.002)discard;vec3 c=g.rgb;
+if(g.a<.998){vec2 u=gl_FragCoord.xy*uAt.xy+uAt.zw;mediump vec3 b=linear(textureLod(uB,u,uSharp).rgb);
 #ifdef SHADOW
 b*=shade((u-.5)/uPic.xy);
 #endif
@@ -649,6 +651,7 @@ function present(t, k, sh) {
     var u = use(prog(kind, sh > 0)); common(u, sh);
     gl.uniform4f(u.uAt, cover[0] / W, -cover[1] / H, .5 - cover[0] * .5, .5 + cover[1] * (.5 + lift));
     if (u.uPic) gl.uniform4f(u.uPic, .5 / far / (W / H) * cover[0], -.5 / far * cover[1], 0, 0);
+    gl.uniform1f(u.uSharp, Math.max(0, Math.log2(back.h * cover[1] / H)));
     if (u.uTo) { gl.uniform4f(u.uTo, k / roomW, k / roomH, 0, 0); bounds(W, H, place); gl.enable(gl.SCISSOR_TEST); gl.scissor(place[0], place[1], place[2] - place[0], place[3] - place[1]); }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   });
