@@ -290,7 +290,7 @@ void main() {
       float s = (length(e) - rr) * side, rate = (was - s) / step_;
       if (abs(s) < (rate > .4 ? EPS : EPS * .3)) {
         // Close enough to know exactly where it is: go the last bit without looking again.
-        if (rate > .4) { float j = s / rate; p += rd * j; len += side < 0. ? j : 0.; }
+        if (rate > .4) p += rd * (s / rate);
         // ── a surface ──
         vec2 g = textureLod(uN, p.xy * uMap.xy + uMap.zw, 0.).xy;
         vec3 N = normalize(vec3(-g * e.x, sign(p.z) * e.y + 1e-5));
@@ -312,9 +312,6 @@ void main() {
             q = sqrt(q); spread = rd + N * (ior * (1. - c * c) / max(q, .12) * -1. - c); rd = ior * rd + (q - ior * c) * N; side = 1.; p += N * .0022; }
         }
         iq = vec2(1. / max(length(rd.xy), 1e-4), 1. / max(abs(rd.z), 1e-4)); was = 0.; step_ = 1.;
-        // Straight on through most of the letter. What's between here and the
-        // far side is at least this thick, judged by how round the edge is.
-        if (side < 0.) { float j = 1.6 * min(rr, uHalf.z) * abs(dot(rd, N)); p += rd * j; len += j; }
         continue;
       }
       // How far it is safe to go. Letters are flat shapes with depth, so
@@ -322,10 +319,11 @@ void main() {
       // has to get level with both before it can touch anything.
       float go = side > 0. ? max(s, max(-d * iq.x, (z - uHalf.z) * iq.y)) : max(s, min(d * iq.x, (flat_ - z) * iq.y));
       // Two looks in a row say how fast the surface is coming closer, which
-      // says where it is. Past it by a little? The same sum leads back.
+      // says where it is. Never further than .02 past what's safe: glass
+      // that fits in there unseen is thinner than a dot. Past the surface by
+      // a little? The same sum leads back.
       if (s < 0.) go = rate > .05 ? max(s / rate, -abs(step_)) : s;
-      else if (rate > .05) go = max(go, min(s / rate, s * 3.3));
-      else if (side < 0.) go *= 2.;
+      else if (rate > .05) go = max(go, min(s / rate, go + .02));
       p += rd * go; len += side < 0. ? go : 0.; was = s; step_ = go;
       if (side > 0. && any(greaterThan(abs(p), uHalf + .003))) break;
     }
@@ -441,7 +439,7 @@ function program(fs) {
 // versions with a shadow.
 function prog(kind, shadow) {
   var k = kind + (shadow ? 1 : 0), sh = shadow ? '#define SHADOW\n' : '', v = '#version 300 es\n';
-  if (!progs[k]) progs[k] = program(kind === 'fast' ? v + sh + '#define EVENTS 7\n#define STEPS 64\n#define EPS .001\n' + FS : kind === 'full' ? v + sh + '#define FULL\n#define EVENTS 9\n#define STEPS 120\n#define EPS .0003\n' + FS : v + sh + (kind === 'back' ? BACK : OVER));
+  if (!progs[k]) progs[k] = program(kind === 'fast' ? v + sh + '#define EVENTS 7\n#define STEPS 96\n#define EPS .0005\n' + FS : kind === 'full' ? v + sh + '#define FULL\n#define EVENTS 9\n#define STEPS 300\n#define EPS .0003\n' + FS : v + sh + (kind === 'back' ? BACK : OVER));
   return progs[k];
 }
 function ready(p) { return p.ok || !par || gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR); }
