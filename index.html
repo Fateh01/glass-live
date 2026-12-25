@@ -17,12 +17,16 @@
   .keys #stage:focus { outline: 2px solid #fff; outline-offset: -4px; }
   #err { position: fixed; inset: 0; display: none; place-content: center; text-align: center; padding: 30px; font-size: 16px; }
 
-  .hint { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 9px 14px; border-radius: 12px; background: rgba(18,18,20,.86); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .5s; }
+  .hint { position: fixed; left: 50%; bottom: calc(130px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 9px 14px; border-radius: 12px; background: rgba(18,18,20,.86); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .5s; }
   .hint.on { opacity: 1; }
 
-  .bar { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 6px; align-items: center;
+  .bar { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; align-items: center;
     padding: 6px; border-radius: 16px; background: rgba(18,18,20,.86); max-width: calc(100vw - 20px); }
-  .bar input { width: 128px; height: 40px; border: 0; border-radius: 10px; background: rgba(255,255,255,.09); color: #fff; padding: 0 12px; font: 500 16px/1 inherit; font-family: inherit; }
+  .words { flex: 1 0 100%; display: flex; align-items: flex-start; border-radius: 10px; background: #fff; color: #111; cursor: text; }
+  .words span { padding: 13px 0 0 12px; font-size: 12px; line-height: 14px; color: #6b6b70; white-space: nowrap; }
+  .words textarea { flex: 1; min-width: 0; height: 40px; max-height: 80px; padding: 10px 12px; border: 0; outline: 0; background: none; color: inherit; font: 500 16px/20px inherit; font-family: inherit; line-height: 20px; resize: none; }
+  .bar .words textarea:focus-visible { outline: 0; }
+  .words:focus-within { box-shadow: 0 0 0 2px rgba(18,18,20,1), 0 0 0 4px #fff; }
   .sw { width: 40px; height: 40px; border-radius: 10px; border: 0; padding: 0; cursor: pointer; background-size: cover; background-position: center; opacity: .8; flex: none; }
   .sw[data-k=type] { background: repeating-linear-gradient(0deg, #e8451f 0 3px, #fff3e4 3px 5px); }
   .sw[data-k=sea] { background: linear-gradient(#16224f, #b0709f 45%, #ffc98a 70%, #31406f 71%, #101a3c); }
@@ -33,7 +37,7 @@
   .btn[aria-expanded=true], .btn[aria-pressed=true] { background: #fff; color: #111; }
   .bar :focus-visible, .panel :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-  .panel { position: fixed; right: 18px; top: 18px; width: 264px; max-height: calc(100% - 110px); overflow: auto; padding: 14px 16px 8px; border-radius: 16px; background: rgba(18,18,20,.9); display: none; }
+  .panel { position: fixed; right: 18px; top: 18px; width: 264px; max-height: calc(100% - 156px); overflow: auto; padding: 14px 16px 8px; border-radius: 16px; background: rgba(18,18,20,.9); display: none; }
   .panel.open { display: block; }
   .panel label { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin-bottom: 11px; color: rgba(255,255,255,.72); }
   .panel output { color: #fff; font-variant-numeric: tabular-nums; }
@@ -43,8 +47,8 @@
   .panel .row .btn { flex: 1; height: 36px; padding: 0 8px; }
   .panel small { display: block; color: rgba(255,255,255,.5); font-size: 11px; margin: 0 0 8px; font-variant-numeric: tabular-nums; }
   @media (max-width: 640px) {
-    .bar { gap: 5px; padding: 5px; } .bar input { width: 70px; padding: 0 9px; } .sw { width: 32px; border-radius: 9px; } .bar .btn { padding: 0 9px; font-size: 12px; }
-    .panel { left: 10px; right: 10px; top: auto; bottom: calc(80px + env(safe-area-inset-bottom)); width: auto; max-height: 40%; }
+    .bar { gap: 5px; padding: 5px; } .bar { width: calc(100vw - 20px); flex-wrap: wrap; } .sw { width: 38px; } .bar .btn { padding: 0 9px; font-size: 12px; flex: 1; }
+    .panel { left: 10px; right: 10px; top: auto; bottom: calc(126px + env(safe-area-inset-bottom)); width: auto; max-height: 40%; }
   }
   .noui .bar, .noui .panel, .noui .hint { display: none; }
 </style>
@@ -54,9 +58,9 @@
 <div id="err"></div>
 <div class="hint" id="hint"></div>
 <div class="bar">
-  <input id="text" type="text" maxlength="14" aria-label="Word" spellcheck="false" autocomplete="off">
+  <label class="words"><span>Your words</span><textarea id="text" rows="1" maxlength="60" placeholder="Type anything" spellcheck="false" autocomplete="off"></textarea></label>
   <span id="swatches" style="display:contents"></span>
-  <button class="btn" id="own" type="button">Yours</button>
+  <button class="btn" id="own" type="button">Your picture</button>
   <button class="btn" id="open" type="button" aria-expanded="false">Controls</button>
   <input id="file" type="file" accept="image/*,video/*" hidden>
 </div>
@@ -201,20 +205,41 @@ function loadFace(url) {
   return faces[url];
 }
 var cut = document.createElement('canvas'), cx = cut.getContext('2d', { willReadFrequently: true });
+// Phrases go on as many lines as make the letters biggest on this screen.
+// Pressing Enter decides it by hand.
+function wrap(txt) {
+  if (/\n/.test(txt)) return txt.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+  var words = txt.split(/\s+/), best = [txt], top = 0, asp = innerWidth / innerHeight, wide = {};
+  function len(t) { return wide[t] || (wide[t] = cx.measureText(t).width / 200); }
+  for (var n = 1; n <= Math.min(6, words.length); n++) {
+    // n lines, as even as they get: the narrowest width that still fits in n
+    var lo = Math.max.apply(null, words.map(len)), hi = len(txt), got = null;
+    for (var k = 0; k < 12; k++) {
+      var mid = k ? (lo + hi) / 2 : lo, L = [words[0]];
+      for (var i = 1; i < words.length; i++) { var t = L[L.length - 1] + ' ' + words[i]; if (len(t) <= mid) L[L.length - 1] = t; else L.push(words[i]); }
+      if (L.length <= n) { got = L; hi = mid; if (!k) break; } else lo = mid;
+    }
+    if (!got) got = [txt]; var big = Math.min(.84 * asp / Math.max.apply(null, got.map(len)), .66 / got.length / 1.15); if (big > top * 1.001) { top = big; best = got; }
+  }
+  return best;
+}
 var EM = 300;   // dots per font size in the letter map. More than this changes nothing you can see.
 function build() {
   var id = ++buildId, t0 = performance.now();
   return loadFace(S.font).then(function (fam) {
     if (id !== buildId) return;
-    var t1 = performance.now(), txt = S.text.trim() || 'Glass', sys = fam === 'bold system-ui';
+    var t1 = performance.now(), txt = S.text.trim().slice(0, 60) || 'Glass', sys = fam === 'bold system-ui';
     function font(px) { return sys ? 'bold ' + px + 'px system-ui' : px + 'px ' + fam; }
     cx.font = font(200);
-    var m = cx.measureText(txt), w = (m.actualBoundingBoxLeft + m.actualBoundingBoxRight) / 200, h = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / 200;
+    var lines = wrap(txt), ms = lines.map(function (l) { return cx.measureText(l); }), w = 0, gap = 0; info.lines = lines;
+    // Every line the same distance apart, just far enough that none touch.
+    ms.forEach(function (m, i) { w = Math.max(w, (m.actualBoundingBoxLeft + m.actualBoundingBoxRight) / 200); if (i) gap = Math.max(gap, (ms[i - 1].actualBoundingBoxDescent + m.actualBoundingBoxAscent) / 200 + .06); });
+    var h = (ms[0].actualBoundingBoxAscent + ms[ms.length - 1].actualBoundingBoxDescent) / 200 + gap * (ms.length - 1);
     if (!(w > 0 && h > 0)) { if (txt !== 'Glass') { S.text = 'Glass'; return build(); } w = h = 1; }
-    var pad = 0.07, em = Math.min(EM, 1400 / (w + 2 * pad)), rb = Math.max(1, Math.round((em * .02334 - 1) / 2));
+    var pad = 0.07, em = Math.min(EM, 1400 / (w + 2 * pad), Math.sqrt(1e6 / (w + 2 * pad) / (h + 2 * pad))), rb = Math.max(1, Math.round((em * .02334 - 1) / 2));
     var W = Math.ceil((w + 2 * pad) * em), H = Math.ceil((h + 2 * pad) * em);
     cut.width = W; cut.height = H; cx.font = font(em); cx.fillStyle = '#fff';
-    cx.fillText(txt, (pad + m.actualBoundingBoxLeft / 200) * em, (pad + m.actualBoundingBoxAscent / 200) * em);
+    ms.forEach(function (m, i) { cx.fillText(lines[i], (pad + (w + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 200) / 2) * em, (pad + ms[0].actualBoundingBoxAscent / 200 + gap * i) * em); });
     var px = new Uint32Array(cx.getImageData(0, 0, W, H).data.buffer), a = new Uint8Array(W * H);
     for (var i = 0; i < a.length; i++) a[i] = px[i] >>> 24;
     var drawMs = performance.now() - t1;
@@ -224,7 +249,7 @@ function build() {
         waiting.done = null;
         shape = { hx: W / em / 2, hy: H / em / 2, w: w, h: h, W: W, H: H, o: o }; sendShape(); fit.key = '';
         info.buildMs = Math.round(performance.now() - t0); info.mainMs = Math.round(drawMs * 10) / 10; info.workMs = Math.round(ms * 10) / 10; info.map = W + 'x' + H; info.c = !!o.c;
-        cv.setAttribute('aria-label', 'The word ' + txt + ', made of clear glass. Drag to turn it.');
+        cv.setAttribute('aria-label', 'The words ' + lines.join(' ') + ', made of clear glass. Drag to turn it.');
         wake(); ok();
       }
       if (worker) { waiting.done = done; worker.postMessage({ a: a, W: W, H: H, em: em, rb: rb, id: id }, [a.buffer]); }
@@ -573,7 +598,7 @@ function cam() {
   var a = view.yaw * Math.PI / 180, b = view.pitch * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), R = C.R;
   // column by column, turn around the upright axis first, then tip
   R[0] = ca; R[1] = sa * sb; R[2] = -sa * cb; R[3] = 0; R[4] = cb; R[5] = sb; R[6] = sa; R[7] = -ca * sb; R[8] = ca * cb;
-  var asp = cv.width / cv.height, key = S.persp + ' ' + S.zoom + ' ' + S.depth + ' ' + asp;
+  var asp = cv.width / cv.height, key = S.persp + ' ' + S.zoom + ' ' + S.depth + ' ' + asp + ' ' + lift;
   if (fit.key !== key) {
     fit.key = key; var tan = Math.tan(S.persp * Math.PI / 360);
     // The word turns around its own middle, and its middle is always the
@@ -581,7 +606,7 @@ function cam() {
     // stand so the whole word fits, seen from the angle it opens at. It
     // doesn't change while it turns: that made it slide around instead of
     // turning on the spot.
-    var ya = START.yaw * Math.PI / 180, pa = START.pitch * Math.PI / 180, dist = 0, fx = (asp < 1 ? .88 : .84) * asp * tan, fy = .66 * tan;
+    var ya = START.yaw * Math.PI / 180, pa = START.pitch * Math.PI / 180, dist = 0, fx = (asp < 1 ? .88 : .84) * asp * tan, fy = (lift ? .25 : .66) * tan;
     for (var i = 0; i < 8; i++) {
       var X = shape.w / 2 * (i & 1 ? 1 : -1), Y = shape.h / 2 * (i & 2 ? 1 : -1), Z = S.depth / 2 * (i & 4 ? 1 : -1), z1 = Z * Math.cos(ya) - X * Math.sin(ya);
       var wx = X * Math.cos(ya) + Z * Math.sin(ya), wy = Y * Math.cos(pa) - z1 * Math.sin(pa), wz = Y * Math.sin(pa) + z1 * Math.cos(pa);
@@ -776,6 +801,8 @@ function size() {
   var pr = Math.min(devicePixelRatio || 1, 2), w = Math.round(innerWidth * pr), h = Math.round(innerHeight * pr);
   if (w === cv.width && h === cv.height) return; cv.width = w; cv.height = h; mixing = 0;
   if (S.back !== 'photo' && S.back !== 'own' && back.src) chooseBack(S.back); wake();
+  // A phrase may fit better on other lines now.
+  if (shape && /\s/.test(S.text.trim())) { clearTimeout(tt); tt = setTimeout(build, 120); }
 }
 // Phones take the graphics chip away from pages in the background. When it
 // comes back, start over with what's still in memory.
@@ -824,7 +851,9 @@ $('font').addEventListener('change', function () { S.font = this.value; build();
 $('turn').addEventListener('click', function () { S.turn = !S.turn; view.t = 0; intro = -1; if (S.turn) { S.yaw = view.yaw; S.pitch = view.pitch; } sync(); wake(); });
 $('reset').addEventListener('click', function () { var t = S.text, f = S.font, b = S.back; Object.assign(S, START, { text: t, font: f, back: b }); view.yaw = S.yaw; view.pitch = S.pitch; view.t = 0; sync(); wake(); });
 $('open').addEventListener('click', function () { var o = panel.classList.toggle('open'); this.setAttribute('aria-expanded', o); sync(); wake(); });
-$('text').value = S.text; var tt = 0; $('text').addEventListener('input', function () { S.text = this.value; clearTimeout(tt); tt = setTimeout(build, 60); });
+$('text').value = S.text; var tt = 0;
+function grow() { var t = $('text'); t.style.height = '40px'; t.style.height = Math.min(80, t.scrollHeight) + 'px'; }
+$('text').addEventListener('input', function () { S.text = this.value; grow(); clearTimeout(tt); tt = setTimeout(build, 60); }); grow();
 $('own').addEventListener('click', function () { $('file').click(); }); $('file').addEventListener('change', function () { ownFile(this.files[0]); this.value = ''; });
 addEventListener('dragover', function (e) { e.preventDefault(); }); addEventListener('drop', function (e) { e.preventDefault(); ownFile(e.dataTransfer.files[0]); });
 $('swatches').innerHTML = BACKS.map(function (b) { return '<button class="sw" type="button" data-k="' + b[0] + '" aria-label="' + b[1] + ' behind the word" title="' + b[1] + '"></button>'; }).join('');
