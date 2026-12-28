@@ -91,6 +91,7 @@
   <button class="btn" id="own" type="button">Your picture</button>
   <span class="brk"></span>
   <button class="btn" id="make" type="button" aria-pressed="false">Cover photo</button>
+  <button class="btn" id="copy" type="button">Copy code</button>
   <button class="btn" id="open" type="button" aria-expanded="false">Controls</button>
   <input id="file" type="file" accept="image/*,video/*" hidden>
 </div>
@@ -116,7 +117,7 @@
    ══════════════════════════════════════════════════════════════════ */
 (function () {
 'use strict';
-var Q = new URLSearchParams(location.search);
+var Q = /*page*/new URLSearchParams(location.search)/*end*//*site new URLSearchParams('') site*/;
 function num(k, d) { var n = parseFloat(Q.get(k)); return isFinite(n) ? n : d; }
 var S = {
   text: Q.get('text') || 'Glass',
@@ -136,16 +137,26 @@ var S = {
   ox: 0, oy: 0,                   // how far the word was moved, half the frame = 1
   turn: Q.get('turn') === '1'
 };
+/*site
+// The box this goes in. Your settings are in window.GLASS_TYPE, further up.
+var CFG = window.GLASS_TYPE || {}, FILES = window.GLASS_TYPE_FILES || {}, box_ = typeof CFG.mount === 'string' ? document.querySelector(CFG.mount) : CFG.mount;
+if (!box_) { console.error('Glass Type: there is no element that matches ' + CFG.mount); return; }
+Object.keys(S).forEach(function (k) { if (CFG[k] !== undefined) S[k] = CFG[k]; });
+S.font = CFG.font || FILES.font; if (CFG.picture || (FILES.picture && !CFG.back)) S.back = 'photo';
+site*/
 var START = Object.assign({}, S);
-var FONTS = [['M PLUS Rounded', 'm-plus-rounded-1c'], ['Pacifico', 'pacifico'], ['Lobster', 'lobster'], ['Oleo Script', 'oleo-script-swash-caps-700'], ['Yellowtail', 'yellowtail'], ['Dancing Script', 'dancing-script']];
-if (Q.get('ui') === '0') document.documentElement.classList.add('noui');
+/*page*/var FONTS = [['M PLUS Rounded', 'm-plus-rounded-1c', 'SIL Open Font License 1.1, Copyright 2016 The Rounded M+ Project Authors'], ['Pacifico', 'pacifico', 'SIL Open Font License 1.1, Copyright 2018 The Pacifico Project Authors'], ['Lobster', 'lobster', 'SIL Open Font License 1.1, Copyright 2010 The Lobster Project Authors'], ['Oleo Script', 'oleo-script-swash-caps-700', 'SIL Open Font License 1.1, Copyright (c) 2012 Soytutype'], ['Yellowtail', 'yellowtail', 'Apache License 2.0, Copyright (c) 2011 Brian J. Bonislawsky DBA Astigmatic'], ['Dancing Script', 'dancing-script', 'SIL Open Font License 1.1, Copyright 2016 The Dancing Script Project Authors']];
+if (Q.get('ui') === '0') document.documentElement.classList.add('noui');/*end*/
 
 var $ = function (id) { return document.getElementById(id); };
-var cv = $('stage');
+/*page*/var cv = $('stage');/*end*//*site
+var cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab;outline-offset:-2px'; cv.tabIndex = 0; cv.setAttribute('role', 'img');
+box_.textContent = ''; box_.appendChild(cv);
+site*/
 gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
-if (!gl) { $('err').style.display = 'grid'; $('err').textContent = 'This needs WebGL2, and this browser has it switched off.'; return; }
+if (!gl) { /*page*/$('err').style.display = 'grid'; $('err').textContent = 'This needs WebGL2, and this browser has it switched off.';/*end*//*site box_.textContent = S.text; box_.classList.add('glass-type-plain'); site*/ return; }
 
-/* ── a cover for a profile ─────────────────────────────────────────── */
+/*page*//* ── a cover for a profile ─────────────────────────────────────────── */
 // Where each app puts your profile picture over the cover, in pixels of the
 // cover: left, right, top. "cut" is the part every screen shows. "free" is
 // where the words go by themselves: left, top, right, bottom.
@@ -225,6 +236,18 @@ function tuck(now) {
   })();
 }
 function tuckSoon() { if (shot) { clearTimeout(tuckSoon.t); tuckSoon.t = setTimeout(tuck, 120); } }
+
+/*end*/
+/*site
+var shot = null, spot = null, saving = false, grab = 'turn', tucked = { k: 1, x: 0, y: 0 };
+function vw() { return Math.max(1, box_.clientWidth); }
+function vh() { return Math.max(1, box_.clientHeight); }
+function zone() { return { x: 0, y: 0, w: .9, h: .8 }; }
+function placeIt() {}
+function guide() {}
+function tuck() {}
+function tuckSoon() {}
+site*/
 
 /* ── the shape: distance to the nearest edge ───────────────────────── */
 // src/field.c, compiled. Same sums as field() below, about three times faster.
@@ -313,7 +336,7 @@ if (worker) worker.onmessage = function (e) { var d = e.data; if (d.cube) { cube
 var cubeData = null;
 var faces = {};
 function loadFace(url) {
-  if (!faces[url]) { var f = new FontFace('G' + Object.keys(faces).length, 'url(' + url + ')'); document.fonts.add(f); faces[url] = f.load().then(function () { return '"' + f.family + '"'; }, function () { return 'bold system-ui'; }); }
+  if (!faces[url]) { var f = new FontFace('GlassType' + Object.keys(faces).length, 'url(' + url + ')'); document.fonts.add(f); faces[url] = f.load().then(function () { return '"' + f.family + '"'; }, function () { return 'bold system-ui'; }); }
   return faces[url];
 }
 var cut = document.createElement('canvas'), cx = cut.getContext('2d', { willReadFrequently: true });
@@ -676,13 +699,13 @@ function drawn(kind, W, H) {
 var BACKS = [['type', 'Type'], ['sea', 'Sunset'], ['photo', 'Flowers'], ['lines', 'Lines']], photo = null, backId = 0, ownBlob = null;
 function chooseBack(k) {
   var id = ++backId; S.back = k; if (back.video) { back.video.pause(); URL.revokeObjectURL(back.video.src); back.video = null; }
-  document.querySelectorAll('.sw').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.k === k); });
-  if (k === 'photo') return (photo = photo || fetch('blossom.jpg').then(function (r) { return r.blob(); })).then(openPicture).then(function (b) { if (id === backId) { setBack(b, b.width, b.height); back.avg = AVG.photo; wake(); } }, function () { photo = null; if (id === backId) chooseBack('sea'); });
+/*page*/  document.querySelectorAll('.sw').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.k === k); });/*end*/
+  if (k === 'photo') return (photo = photo || /*page*/fetch('blossom.jpg').then(function (r) { return r.blob(); })/*end*//*site picture() site*/).then(openPicture).then(function (b) { if (id === backId) { setBack(b, b.width, b.height); back.avg = /*page*/AVG.photo/*end*//*site average(b) site*/; wake(); } }, function () { photo = null; if (id === backId) chooseBack('sea'); });
   if (k === 'own') return ownBlob ? openPicture(ownBlob).then(function (b) { if (id === backId) { setBack(b, b.width, b.height); back.avg = average(b); wake(); } }) : Promise.resolve();
   var pr = Math.min(devicePixelRatio || 1, 2), W = Math.min(2560, Math.max(shot ? shot.w : 0, Math.round(vw() * pr))), H = Math.round(W * vh() / vw()); if (H > 2560) { W = Math.round(W * 2560 / H); H = 2560; }
   setBack(drawn(k, W, H), W, H); back.avg = AVG[k]; wake(); return Promise.resolve();
 }
-function ownFile(f) {
+/*page*/function ownFile(f) {
   if (!f) return;
   pan.x = pan.y = .5; pan.zoom = 1;
   if (/^video/.test(f.type)) {
@@ -694,6 +717,13 @@ function ownFile(f) {
     }, function () { alert('This browser can\'t play that video.'); });
   } else openPicture(f).then(function (b) { ownBlob = null; chooseBack('own'); ownBlob = f; setBack(b, b.width, b.height); back.avg = average(b); wake(); }).catch(function () { alert('That file isn\'t a picture this browser can open.'); });
 }
+/*end*//*site
+function picture() {
+  var u = CFG.picture || FILES.picture; if (!/^data:/.test(u)) return fetch(u).then(function (r) { if (!r.ok) throw Error(u); return r.blob(); });
+  // Straight from the text, because some sites don't allow fetch on it.
+  return new Promise(function (ok) { var t = atob(u.slice(u.indexOf(',') + 1)), a = new Uint8Array(t.length); for (var i = 0; i < a.length; i++) a[i] = t.charCodeAt(i); ok(new Blob([a], { type: u.slice(5, u.indexOf(';')) })); });
+}
+site*/
 
 /* ── drawing ───────────────────────────────────────────────────────── */
 var view = { yaw: S.yaw, pitch: S.pitch, t: 0 }, held = false, raf = 0, last = 0, lastMove = -1e9, dirty = true;
@@ -867,13 +897,13 @@ function rest(sh) {
     if (ms < 7 || ms > 14) work = Math.max(1 / 16, Math.min(8, did * Math.max(.25, Math.min(4, 10 / ms))));
     if (dirty || raf) return;
     if (still < STILL) return rest(sh);
-    info.settled = true; info.restMs = Math.round(performance.now() - changed); if (shot) guide(); if (whenDone) { var f = whenDone; whenDone = null; f(sh); return; } if (panel.classList.contains('open')) sync();
+    info.settled = true; info.restMs = Math.round(performance.now() - changed); if (shot) guide(); if (whenDone) { var f = whenDone; whenDone = null; f(sh); return; } sync();
     time(function (ms) { lag = Math.min(lag * 1.5, Math.max(.5, ms)); });
   });
 }
 
 function frame(now) {
-  raf = 0; if (shown) { shown = false; numbers(); }
+  raf = 0; /*site if (gone || !onScreen) return; site*/ if (shown) { shown = false; numbers(); }
   if (!shape || !(back.src || back.video) || !info.lights || gl.isContextLost()) return;
   var sh = shadowOn(), dt = last ? now - last : 0; last = now;
   // The graphics chip prepares its programs in the background. Asking too
@@ -936,7 +966,7 @@ cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); });
 cv.addEventListener('webglcontextrestored', function () { gauge++; busy = false; back.src = null; start(); if (shape) sendShape(); if (back.video) { back.fresh = true; wake(); } else chooseBack(S.back === 'own' && !ownBlob ? 'photo' : S.back); });
 
 /* ── opening ───────────────────────────────────────────────────────── */
-var intro = S.turn || Q.get('intro') === '0' || matchMedia('(prefers-reduced-motion: reduce)').matches ? -1 : 0, hinted = false;
+/*page*/var intro = S.turn || Q.get('intro') === '0' || matchMedia('(prefers-reduced-motion: reduce)').matches ? -1 : 0, hinted = false;
 function hint() {
   if (hinted) return; hinted = true; var h = $('hint');
   h.textContent = matchMedia('(pointer: coarse)').matches ? 'Drag to turn, pinch to zoom' : 'Drag to turn, scroll to zoom';
@@ -944,6 +974,11 @@ function hint() {
 }
 function unhint() { hinted = true; $('hint').classList.remove('on'); }
 
+/*end*//*site
+var intro = -1;
+function hint() {}
+function unhint() {}
+site*/
 /* ── turning it ────────────────────────────────────────────────────── */
 var pts = new Map(), pinch = 0;
 cv.addEventListener('pointerdown', function (e) { cv.setPointerCapture(e.pointerId); intro = -1; unhint(); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (S.turn) { S.turn = false; } S.yaw = view.yaw; S.pitch = view.pitch; held = true; cv.classList.add('held'); sync(); });
@@ -959,10 +994,11 @@ cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 // What a drag, a pinch or an arrow key does while framing a cover.
 function slide(x, y) { if (grab === 'photo') { pan.x -= x * cover[0]; pan.y -= y * cover[1]; } else { S.ox = Math.max(-2, Math.min(2, S.ox + x * 2)); S.oy = Math.max(-2, Math.min(2, S.oy - y * 2)); } }
 function zoomBy(k) { if (shot && grab === 'photo') pan.zoom = Math.max(1, Math.min(6, pan.zoom * k)); else S.zoom = Math.max(.4, Math.min(4, S.zoom * k)); }
-cv.addEventListener('wheel', function (e) { e.preventDefault(); zoomBy(Math.exp(-e.deltaY * .0016)); unhint(); sync(); moved(); }, { passive: false });
+/*site if (CFG.wheel) site*/cv.addEventListener('wheel', function (e) { e.preventDefault(); zoomBy(Math.exp(-e.deltaY * .0016)); unhint(); sync(); moved(); }, { passive: false });
 cv.addEventListener('dblclick', function () { if (shot && grab === 'photo') { pan.x = pan.y = .5; pan.zoom = 1; return wake(); } S.ox = S.oy = 0; S.yaw = view.yaw = START.yaw; S.pitch = view.pitch = START.pitch; S.zoom = START.zoom; tuck(true); sync(); wake(); });
 cv.addEventListener('keydown', function (e) { var k = { ArrowLeft: [-6, 0], ArrowRight: [6, 0], ArrowUp: [0, -6], ArrowDown: [0, 6] }[e.key]; if (!k) return; e.preventDefault(); if (shot && grab !== 'turn') { slide(k[0] / 400, k[1] / 400); return wake(); } S.turn = false; intro = -1; unhint(); S.yaw = view.yaw += k[0]; S.pitch = view.pitch = Math.max(-89, Math.min(89, view.pitch + k[1])); sync(); wake(); tuckSoon(); });
 
+/*page*/
 /* ── controls ──────────────────────────────────────────────────────── */
 var SL = [['depth', 'Thickness', .08, .9, .01], ['round', 'Round edges', .01, .25, .005], ['ior', 'Bending', 1, 2.4, .01], ['fringe', 'Colour split', 0, .12, .002], ['frost', 'Frosted', 0, 1, .01], ['tint', 'Tint', 0, 2, .01], ['shine', 'Reflections', 0, 2, .01], ['shadow', 'Shadow', 0, 1.5, .01], ['gap', 'Distance to the picture', .3, 4, .05], ['yaw', 'Turn', -180, 180, 1], ['pitch', 'Tilt', -89, 89, 1], ['zoom', 'Zoom', .4, 4, .01], ['persp', 'Perspective', 6, 90, 1]];
 var panel = $('panel'), els = {};
@@ -1037,6 +1073,57 @@ $('save').addEventListener('click', function () {
     giveFile(f); say(t);
   }).catch(function () { say('That didn\'t work. Try again, or pick a smaller size.'); }).then(function () { b.disabled = false; b.textContent = 'Download'; });
 });
+// ── Copy code ──
+// The same engine as this page, minus the parts between the page marks. The
+// font and the picture go inside, so it's one file that needs nothing else.
+var SOURCE = document.currentScript.textContent;
+function dataOf(b) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = no; r.readAsDataURL(b); }); }
+function fileOf(url) { return fetch(url).then(function (r) { if (!r.ok) throw Error(url); return r.blob(); }); }
+function pictureOf() {
+  if (S.back === 'photo') return fileOf('blossom.jpg').then(dataOf);
+  if (S.back !== 'own') return Promise.resolve('');
+  var src = back.video || back.src, k = Math.min(1, 1600 / Math.max(back.w, back.h)), c = document.createElement('canvas'); c.width = Math.round(back.w * k); c.height = Math.round(back.h * k);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return Promise.resolve(c.toDataURL('image/jpeg', .86));
+}
+function siteCode() {
+  var engine = SOURCE.replace(/\/\*page\*\/[\s\S]*?\/\*end\*\//g, '').replace(/\/\*site\n?([\s\S]*?)site\*\//g, '$1').replace(/\n{3,}/g, '\n\n');
+  var font = FONTS.find(function (f) { return S.font === 'fonts/' + f[1] + '.woff2'; }) || FONTS[3], o = S, yaw = ((o.yaw + 180) % 360 + 360) % 360 - 180;
+  function n(v) { return +(+v).toFixed(3); }
+  function text(v) { return JSON.stringify(v).replace(/</g, '\\u003c'); }
+  return Promise.all([fileOf(S.font).then(dataOf), pictureOf()]).then(function (d) {
+    function set(a, note) { return ('  ' + a + ',' + ' '.repeat(40)).slice(0, Math.max(22, a.length + 5)) + '// ' + note; }
+    return ['<!doctype html>', '<html lang="en">', '<head>', '<meta charset="utf-8">', '<meta name="viewport" content="width=device-width, initial-scale=1">', '<title>Glass Type</title>', '</head>', '<body style="margin:0">', '',
+      '<!-- 1. The box. Size it and place it with normal CSS. It needs a height. -->',
+      '<div id="glass-type" style="width:100%;height:420px"></div>', '',
+      '<!-- 2. Your settings. -->', '<script>', 'window.GLASS_TYPE = {',
+      '  mount: "#glass-type",',
+      set('text: ' + text(o.text.trim() || 'Glass'), '\\n starts a new line'),
+      '  // font: "my-font.woff2",      your own font instead of ' + font[0],
+      '  // picture: "my-photo.jpg",    your own picture behind it, from your own site',
+      d[1] ? '  // back: "sea",               a drawn one instead: "sea", "type" or "lines"' : set('back: ' + text(o.back), '"sea", "type" or "lines"'),
+      set('depth: ' + n(o.depth), 'how thick the glass is'), set('round: ' + n(o.round), 'how round the edges are'), set('ior: ' + n(o.ior), 'how much it bends. 1 is nothing, 1.5 is real glass'),
+      set('fringe: ' + n(o.fringe), 'how far the colours split'), set('frost: ' + n(o.frost), 'how frosted it is, 0 to 1'), set('tint: ' + n(o.tint), 'how much colour the glass has'), set('shine: ' + n(o.shine), 'reflections'), set('shadow: ' + n(o.shadow), '-1 picks what suits the picture'),
+      set('gap: ' + n(o.gap), 'how far behind the glass the picture is'), set('yaw: ' + n(yaw), 'turned sideways, in degrees'), set('pitch: ' + n(o.pitch), 'tipped, in degrees'), set('zoom: ' + n(o.zoom), '1 fits the box'), set('persp: ' + n(o.persp), 'small is flat, big is dramatic'),
+      set('turn: ' + !!o.turn, 'keeps turning by itself, and keeps the phone working'), set('opening: true', 'one full turn the first time you see it'), set('wheel: false', 'true zooms with the mouse wheel, but then the page won\'t scroll there'),
+      '};', '<\/script>', '',
+      '<!-- 3. The rest. No need to change anything here. For your own page you need the',
+      '     box and all three script blocks.',
+      '     Glass Type, MIT License, Copyright (c) 2026 fateh01',
+      '     The font inside is ' + font[0] + ', ' + font[2] + (S.back === 'photo' ? '\n     The photo is by David Brooke Martin, from Unsplash' : '') + ' -->',
+      '<script>', 'window.GLASS_TYPE_FILES = { font: "' + d[0] + '", picture: "' + d[1] + '" };', '<\/script>', '<script>' + engine + '<\/script>', '</body>', '</html>', ''].join('\n');
+  });
+}
+$('copy').addEventListener('click', function () {
+  var code = siteCode(), fail = function () { return code.then(function (t) { giveFile(new File([t], 'glass-type.html', { type: 'text/html' })); say('This browser won\'t let me copy, so I saved it as glass-type.html.'); }).catch(function () { say('That didn\'t work. Is the page open through a server?'); }); };
+  function done() { say('Copied. Paste it into an empty .html file and open it.'); }
+  // Safari only allows copying right after the click, so it gets the promise
+  // of the text and not the text.
+  try {
+    if (window.ClipboardItem) navigator.clipboard.write([new ClipboardItem({ 'text/plain': code.then(function (t) { return new Blob([t], { type: 'text/plain' }); }) })]).then(done, fail);
+    else code.then(function (t) { return navigator.clipboard.writeText(t); }).then(done, fail);
+  } catch (e) { fail(); }
+});
+
 $('text').value = S.text; var tt = 0;
 function grow() { var t = $('text'); t.style.height = '40px'; t.style.height = Math.min(80, t.scrollHeight) + 'px'; if (shot) size(); }
 $('text').addEventListener('input', function () { S.text = this.value; grow(); clearTimeout(tt); tt = setTimeout(build, 60); }); grow();
@@ -1045,9 +1132,21 @@ addEventListener('dragover', function (e) { e.preventDefault(); }); addEventList
 $('swatches').innerHTML = BACKS.map(function (b) { return '<button class="sw" type="button" data-k="' + b[0] + '" aria-label="' + b[1] + ' behind the word" title="' + b[1] + '"></button>'; }).join('');
 document.querySelectorAll('.sw').forEach(function (b) { b.addEventListener('click', function () { chooseBack(b.dataset.k); }); });
 addEventListener('resize', size);
+/*end*//*site
+var tt = 0, shown = false, seenOnce = false, onScreen = false, gone = false;
+function sync() {}
+function numbers() {}
+var fits = new ResizeObserver(function () { if (!gone) size(); }); fits.observe(box_);
+// Does nothing while it's not on the screen. The turn waits until you see it.
+var looks = new IntersectionObserver(function (e) {
+  onScreen = e[e.length - 1].isIntersecting; if (!onScreen) return;
+  if (!seenOnce) { seenOnce = true; if (CFG.opening !== false && !S.turn && !matchMedia('(prefers-reduced-motion: reduce)').matches) intro = 0; }
+  wake();
+}); looks.observe(box_);
+site*/
 document.addEventListener('visibilitychange', function () { last = 0; });
 
-window.Glass = { view: view, set: function (k, v) { S[k] = v; if (k === 'yaw' || k === 'pitch') { S.turn = false; intro = -1; view[k] = v; } if (k === 'text' || k === 'font') return build(); if (k === 'back') return chooseBack(v); lastMove = -1e9; fit.key = ''; wake(); }, cam: function () { fit.key = ''; return cam(); }, gl: function () { return gl; }, cover: useCover, report: function () { return Object.assign({}, S, info, { pan: Object.assign({}, pan), tucked: tucked, app: shot && shot.id,  still: still, half: canHalf }); }, wake: wake };
+window.Glass = { view: view, set: function (k, v) { S[k] = v; if (k === 'yaw' || k === 'pitch') { S.turn = false; intro = -1; view[k] = v; } if (k === 'text' || k === 'font') return build(); if (k === 'back') return chooseBack(v); lastMove = -1e9; fit.key = ''; wake(); }, cam: function () { fit.key = ''; return cam(); }, gl: function () { return gl; }, /*page*/cover: useCover, /*end*/report: function () { return Object.assign({}, S, info, { pan: Object.assign({}, pan), tucked: tucked, app: shot && shot.id,  still: still, half: canHalf }); }, wake: wake/*site , dispose: function () { gone = true; fits.disconnect(); looks.disconnect(); if (raf) cancelAnimationFrame(raf); gauge++; if (worker) worker.terminate(); var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); cv.remove(); delete window.Glass; } site*/ };
 start(); size(); chooseBack(S.back); build();
 })();
 </script>
