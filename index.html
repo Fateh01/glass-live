@@ -13,6 +13,12 @@
   body { font: 13px/1.3 -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
   #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
   #stage.held { cursor: grabbing; }
+  .framed #stage { box-shadow: 0 0 0 1px rgba(255,255,255,.14); }
+  .guide { position: fixed; overflow: hidden; pointer-events: none; display: none; }
+  .framed .guide { display: block; }
+  .guide i { position: absolute; border-radius: 50%; background: rgba(18,18,20,.55); border: 1px dashed rgba(255,255,255,.8); }
+  .guide i.under { border: 2px solid #ffc45c; }
+  .guide b { position: absolute; border: 1px dashed rgba(255,255,255,.6); }
   #stage { outline: 0; }
   .keys #stage:focus { outline: 2px solid #fff; outline-offset: -4px; }
   #err { position: fixed; inset: 0; display: none; place-content: center; text-align: center; padding: 30px; font-size: 16px; }
@@ -27,6 +33,18 @@
   .words textarea { flex: 1; min-width: 0; height: 40px; max-height: 80px; padding: 10px 12px; border: 0; outline: 0; background: none; color: inherit; font: 500 16px/20px inherit; font-family: inherit; line-height: 20px; resize: none; }
   .bar .words textarea:focus-visible { outline: 0; }
   .words:focus-within { box-shadow: 0 0 0 2px rgba(18,18,20,1), 0 0 0 4px #fff; }
+  .cover { flex: 1 0 100%; display: none; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
+  .framed .cover { display: flex; }
+  .cover select, .cover input { height: 40px; border: 0; border-radius: 10px; background: rgba(255,255,255,.09); color: #fff; font: inherit; font-size: 16px; padding: 0 10px; }
+  .cover input { width: 84px; }
+  .cover option { color: #111; background: #fff; }
+  .seg { display: flex; border-radius: 10px; background: rgba(255,255,255,.09); }
+  .seg .btn { background: none; }
+  .note { flex: 1 0 100%; padding: 2px 8px 3px; font-size: 12px; color: rgba(255,255,255,.75); text-align: center; }
+  .note.warn { color: #ffc45c; }
+  .btn.go, .seg .btn[aria-pressed=true] { background: #fff; color: #111; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  [hidden] { display: none !important; }
   .sw { width: 40px; height: 40px; border-radius: 10px; border: 0; padding: 0; cursor: pointer; background-size: cover; background-position: center; opacity: .8; flex: none; }
   .sw[data-k=type] { background: repeating-linear-gradient(0deg, #e8451f 0 3px, #fff3e4 3px 5px); }
   .sw[data-k=sea] { background: linear-gradient(#16224f, #b0709f 45%, #ffc98a 70%, #31406f 71%, #101a3c); }
@@ -47,20 +65,32 @@
   .panel .row .btn { flex: 1; height: 36px; padding: 0 8px; }
   .panel small { display: block; color: rgba(255,255,255,.5); font-size: 11px; margin: 0 0 8px; font-variant-numeric: tabular-nums; }
   @media (max-width: 640px) {
-    .bar { gap: 5px; padding: 5px; } .bar { width: calc(100vw - 20px); flex-wrap: wrap; } .sw { width: 38px; } .bar .btn { padding: 0 9px; font-size: 12px; flex: 1; }
+    .bar { gap: 5px; padding: 5px; } .bar { width: calc(100vw - 20px); flex-wrap: wrap; } .sw { width: 38px; } .panel { background: #161618; } .cover select { flex: 1; } .seg { order: 1; flex: 1 0 100%; } .note { order: 2; } .brk { flex: 1 0 100%; } .bar .btn { padding: 0 9px; font-size: 12px; flex: 1; }
     .panel { left: 10px; right: 10px; top: auto; bottom: calc(126px + env(safe-area-inset-bottom)); width: auto; max-height: 40%; }
   }
+  /* a phone on its side: the buttons go next to the cover */
+  @media (max-height: 480px) and (min-width: 641px) { .framed .bar { left: auto; right: 10px; bottom: 10px; transform: none; width: 350px; max-height: calc(100% - 20px); overflow: auto; } .framed .note { display: none; } .framed .panel { right: 370px; top: 10px; max-height: calc(100% - 20px); } }
   .noui .bar, .noui .panel, .noui .hint { display: none; }
 </style>
 </head>
 <body>
 <canvas id="stage" tabindex="0" role="img" aria-label="The word Glass, made of clear glass. Drag to turn it."></canvas>
 <div id="err"></div>
-<div class="hint" id="hint"></div>
-<div class="bar">
+<div class="guide" id="guide"></div>
+<div class="hint" id="hint" role="status"></div>
+<div class="bar" id="bar">
+  <div class="cover">
+    <select id="app" aria-label="Where the cover is for"></select>
+    <span id="custom" hidden><input id="cw" type="number" min="100" max="4096" value="1500" aria-label="Width in pixels"> x <input id="ch" type="number" min="100" max="4096" value="500" aria-label="Height in pixels"></span>
+    <div class="seg" role="group" aria-label="What dragging does"><button class="btn" type="button" data-grab="turn" aria-pressed="true">Turn</button><button class="btn" type="button" data-grab="word" aria-pressed="false">Move words</button><button class="btn" type="button" data-grab="photo" aria-pressed="false">Move photo</button></div>
+    <button class="btn go" id="save" type="button">Download</button>
+    <div class="note" id="note" role="status"></div>
+  </div>
   <label class="words"><span>Your words</span><textarea id="text" rows="1" maxlength="60" placeholder="Type anything" spellcheck="false" autocomplete="off"></textarea></label>
   <span id="swatches" style="display:contents"></span>
   <button class="btn" id="own" type="button">Your picture</button>
+  <span class="brk"></span>
+  <button class="btn" id="make" type="button" aria-pressed="false">Cover photo</button>
   <button class="btn" id="open" type="button" aria-expanded="false">Controls</button>
   <input id="file" type="file" accept="image/*,video/*" hidden>
 </div>
@@ -103,6 +133,7 @@ var S = {
   gap: num('gap', 1.1),           // how far behind the word the picture is
   yaw: num('yaw', 0), pitch: num('pitch', 0), zoom: num('zoom', 1),
   persp: num('persp', 36),        // camera angle in degrees. Small is flat, large is dramatic
+  ox: 0, oy: 0,                   // how far the word was moved, half the frame = 1
   turn: Q.get('turn') === '1'
 };
 var START = Object.assign({}, S);
@@ -113,6 +144,87 @@ var $ = function (id) { return document.getElementById(id); };
 var cv = $('stage');
 gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
 if (!gl) { $('err').style.display = 'grid'; $('err').textContent = 'This needs WebGL2, and this browser has it switched off.'; return; }
+
+/* ── a cover for a profile ─────────────────────────────────────────── */
+// Where each app puts your profile picture over the cover, in pixels of the
+// cover: left, right, top. "cut" is the part every screen shows. "free" is
+// where the words go by themselves: left, top, right, bottom.
+//   LinkedIn  measured on their site, on a computer and on a phone
+//   X         measured from phone to computer width, both in one circle
+//   Bluesky   from the source code of their app
+//   YouTube   their own safe area, nothing sits on top of it
+//   Discord   the card you get when you click a name
+//   Facebook  they only say 40 pixels at the bottom. The rest is my guess
+// max is the biggest file they take, in bytes. Discord takes bigger pictures than
+// it asks for, and shows them sharper, so that one is saved at twice the size.
+var APPS = {
+  linkedin: { name: 'LinkedIn', w: 1584, h: 396, pics: [[65, 324, 259], [98, 621, 86]], free: [650, 24, 1554, 372], max: 8e6 },
+  x: { name: 'X', w: 1500, h: 500, pics: [[31, 496, 313]], cut: [0, 60, 1500, 440], free: [525, 70, 1460, 430], max: 2e6 },
+  facebook: { name: 'Facebook', w: 851, h: 315, pics: [[40, 300, 275]], cut: [146, 0, 705, 315], free: [156, 20, 695, 268], max: 8e6 },
+  youtube: { name: 'YouTube', w: 2560, h: 1440, pics: [], cut: [508, 509, 2052, 931], free: [540, 528, 2020, 912], max: 6e6 },
+  discord: { name: 'Discord', w: 680, h: 240, pics: [[36, 218, 138]], free: [258, 54, 656, 224], out: 2, max: 1e7 },
+  bluesky: { name: 'Bluesky', w: 3000, h: 1000, pics: [[50, 520, 645], [267, 893, 693]], cut: [200, 125, 2800, 875], free: [940, 150, 2740, 850], max: 1e6 },
+  custom: { name: 'Your own size', w: 1500, h: 500, pics: [], free: [60, 30, 1440, 470], max: 1e9 }
+};
+var shot = null, spot = { x: 0, y: 0, w: 1, h: 1 }, saving = false, grab = 'turn';
+function vw() { return shot ? spot.w : innerWidth; }
+function vh() { return shot ? spot.h : innerHeight; }
+// The part of the picture the words may use: its middle, where 1 is half the
+// picture away, and its size, where 1 is all of it.
+function zone() {
+  if (shot) { var f = shot.free; return { x: (f[0] + f[2]) / shot.w - 1, y: 1 - (f[1] + f[3]) / shot.h, w: (f[2] - f[0]) / shot.w * .97, h: (f[3] - f[1]) / shot.h * .95 }; }
+  // On a phone the controls cover the lower half, so the word moves up.
+  var up = innerWidth <= 640 && $('panel').classList.contains('open');
+  return { x: 0, y: up ? .4 : 0, w: innerWidth < innerHeight ? .88 : .84, h: up ? .25 : .66 };
+}
+// Puts the cover in the room the window has left.
+function placeIt() {
+  document.documentElement.classList.toggle('framed', !!shot);
+  if (!shot) { cv.style.cssText = ''; return; }
+  var noui = document.documentElement.classList.contains('noui'), p = $('panel'), open = !noui && p.classList.contains('open'), small = innerWidth <= 640, m = small ? 10 : 24;
+  var side = !noui && innerHeight <= 480 && !small, b = $('bar').getBoundingClientRect();
+  var right = side ? innerWidth - (open ? p.getBoundingClientRect().left : b.left) + 14 : open && !small ? innerWidth - p.getBoundingClientRect().left + 16 : m, bottom = noui || side ? m : innerHeight - (open && small ? p.getBoundingClientRect() : b).top + 14;
+  var W = Math.max(60, innerWidth - m - right), H = Math.max(40, innerHeight - m - bottom), k = Math.min(W / shot.w, H / shot.h);
+  spot.w = Math.max(20, Math.round(shot.w * k)); spot.h = Math.max(20, Math.round(shot.h * k)); spot.x = Math.round(m + (W - spot.w) / 2); spot.y = Math.round(m + (H - spot.h) / 2);
+  var css = 'right:auto;bottom:auto;left:' + spot.x + 'px;top:' + spot.y + 'px;width:' + spot.w + 'px;height:' + spot.h + 'px';
+  function at(x, y, w, h) { return 'style="left:' + x * k + 'px;top:' + y * k + 'px;width:' + w * k + 'px;height:' + h * k + 'px"></'; }
+  cv.style.cssText = $('guide').style.cssText = css;
+  $('guide').innerHTML = shot.pics.map(function (c) { return '<i ' + at(c[0], c[2], c[1] - c[0], c[1] - c[0]) + 'i>'; }).join('') + (shot.cut ? '<b ' + at(shot.cut[0], shot.cut[1], shot.cut[2] - shot.cut[0], shot.cut[3] - shot.cut[1]) + 'b>' : '');
+}
+// Says so when the words end up under the profile picture, or in a part that
+// some screens cut off.
+function guide() {
+  var b = bounds(shot.w, shot.h, [0, 0, 0, 0]), x0 = b[0] + 2, x1 = b[2] - 2, y0 = shot.h - b[3] + 2, y1 = shot.h - b[1] - 2, under = false, c = shot.cut || [0, 0, shot.w, shot.h];
+  shot.pics.forEach(function (q, i) {
+    var r = (q[1] - q[0]) / 2, cx = q[0] + r, cy = q[2] + r, dx = cx - Math.max(x0, Math.min(x1, cx)), dy = cy - Math.max(y0, Math.min(y1, cy)), hit = dx * dx + dy * dy < r * r;
+    under = under || hit; var el = $('guide').children[i]; if (el) el.classList.toggle('under', hit);
+  });
+  var gone = x0 < Math.max(3, c[0]) || y0 < Math.max(3, c[1]) || x1 > Math.min(shot.w - 3, c[2]) || y1 > Math.min(shot.h - 3, c[3]);
+  info.under = under; info.gone = gone;
+  var t = under && gone ? 'Your words are under your profile picture, and part of them gets cut off.' : under ? 'Your words are under your profile picture.' : gone ? (shot.cut ? 'Some screens cut off part of your words.' : 'Part of your words is outside the picture.')
+    : (shot.pics.length ? (shot.pics.length > 1 ? 'The circles are your profile picture, on a computer and on a phone. ' : 'The circle is your profile picture. ') : '') + (shot.cut ? 'Some screens only show what\'s inside the dashed line. ' : '') + (shot.pics.length || shot.cut ? 'The download doesn\'t have these lines.' : 'Up to 4096 pixels on a side.');
+  var n = $('note'); if (n.textContent !== t) { var h = n.offsetHeight; n.textContent = t; if (n.offsetHeight !== h) size(); }
+  n.classList.toggle('warn', under || gone);
+}
+// Turning makes the near end of the words bigger, and it can grow out of the
+// free part. When you let go they shrink and shift by just enough to fit again.
+// Never while you're turning. Moved or zoomed them yourself? Then they stay put.
+var tucked = { k: 1, x: 0, y: 0 }, tucking = 0;
+function tuck(now) {
+  if (!shot || !shape || held || S.turn || saving || S.ox || S.oy || S.zoom !== 1) return;
+  var from = { k: tucked.k, x: tucked.x, y: tucked.y }, to = { k: 1, x: 0, y: 0 }, f = shot.free, L = f[0] / shot.w * 2 - 1, R = f[2] / shot.w * 2 - 1, B = 1 - f[3] / shot.h * 2, T = 1 - f[1] / shot.h * 2, e, i, over;
+  tucked = to; for (i = 0; i < 12; i++) { aim(); e = edges(); over = Math.max((e[2] - e[0]) / (R - L), (e[3] - e[1]) / (T - B)); if (over <= 1.001) break; to.k *= over; }
+  to.x = e[0] < L ? L - e[0] : e[2] > R ? R - e[2] : 0; to.y = e[1] < B ? B - e[1] : e[3] > T ? T - e[3] : 0;
+  if (Math.abs(to.k - from.k) + Math.abs(to.x - from.x) + Math.abs(to.y - from.y) < .004) { tucked = from; aim(); return; }
+  if (now === true) { wake(); return; }
+  tucked = from; var id = ++tucking, t0 = performance.now();
+  (function step() {
+    if (id !== tucking) return; if (held || saving) { return; }
+    var q = Math.min(1, (performance.now() - t0) / 240), g = 1 - Math.pow(1 - q, 3); tucked = { k: from.k + (to.k - from.k) * g, x: from.x + (to.x - from.x) * g, y: from.y + (to.y - from.y) * g };
+    moved(); if (q < 1) requestAnimationFrame(step);
+  })();
+}
+function tuckSoon() { if (shot) { clearTimeout(tuckSoon.t); tuckSoon.t = setTimeout(tuck, 120); } }
 
 /* ── the shape: distance to the nearest edge ───────────────────────── */
 // src/field.c, compiled. Same sums as field() below, about three times faster.
@@ -209,7 +321,7 @@ var cut = document.createElement('canvas'), cx = cut.getContext('2d', { willRead
 // Pressing Enter decides it by hand.
 function wrap(txt) {
   if (/\n/.test(txt)) return txt.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
-  var words = txt.split(/\s+/), best = [txt], top = 0, asp = innerWidth / innerHeight, wide = {};
+  var words = txt.split(/\s+/), best = [txt], top = 0, z = zone(), asp = vw() / vh() * z.w / z.h, wide = {};
   function len(t) { return wide[t] || (wide[t] = cx.measureText(t).width / 200); }
   for (var n = 1; n <= Math.min(6, words.length); n++) {
     // n lines, as even as they get: the narrowest width that still fits in n
@@ -219,7 +331,7 @@ function wrap(txt) {
       for (var i = 1; i < words.length; i++) { var t = L[L.length - 1] + ' ' + words[i]; if (len(t) <= mid) L[L.length - 1] = t; else L.push(words[i]); }
       if (L.length <= n) { got = L; hi = mid; if (!k) break; } else lo = mid;
     }
-    if (!got) got = [txt]; var big = Math.min(.84 * asp / Math.max.apply(null, got.map(len)), .66 / got.length / 1.15); if (big > top * 1.001) { top = big; best = got; }
+    if (!got) got = [txt]; var big = Math.min(asp / Math.max.apply(null, got.map(len)), 1 / got.length / 1.15); if (big > top * 1.001) { top = big; best = got; }
   }
   return best;
 }
@@ -247,7 +359,7 @@ function build() {
       function done(o, ms) {
         if (id !== buildId) return ok();
         waiting.done = null;
-        shape = { hx: W / em / 2, hy: H / em / 2, w: w, h: h, W: W, H: H, o: o }; sendShape(); fit.key = '';
+        shape = { hx: W / em / 2, hy: H / em / 2, w: w, h: h, W: W, H: H, o: o }; sendShape(); fit.key = ''; tuck(true);
         info.buildMs = Math.round(performance.now() - t0); info.mainMs = Math.round(drawMs * 10) / 10; info.workMs = Math.round(ms * 10) / 10; info.map = W + 'x' + H; info.c = !!o.c;
         cv.setAttribute('aria-label', 'The words ' + lines.join(' ') + ', made of clear glass. Drag to turn it.');
         wake(); ok();
@@ -276,7 +388,8 @@ uniform vec4 uGlass;                      // half thickness minus edge radius, e
 uniform vec4 uLook;                       // distance to the picture, tint, reflections, frosted
 uniform mediump vec3 uAvg;
 uniform float uSeed;
-uniform vec2 uCover;
+uniform vec4 uCover;                      // where in the picture a spot is: scale xy, offset xy
+uniform vec2 uOff;                        // how far the word sits from the middle
 out mediump vec4 o;
 
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -381,11 +494,11 @@ void main() {
   if (met == 0) { o = vec4(0.); return; }
 
   mediump vec3 c = vec3(0.);
-  float far = smoothstep(1.15, 2.6, 2. * max(abs(h.x) * uPic.x, abs(h.y) * uPic.y));
+  float far = smoothstep(1.15, 2.6, 2. * max(abs(h.x * uPic.x + uOff.x), abs(h.y * uPic.y + uOff.y)));
   if (rd.z > -.03) far = 1.;
   if (far < 1.) {
-    vec2 pm = vec2(uPic.x, -uPic.y) * uCover;
-    c = linear(textureLod(uB, h * pm + .5, lod).rgb);
+    vec2 pm = vec2(uPic.x, -uPic.y) * uCover.xy;
+    c = linear(textureLod(uB, h * pm + uCover.zw, lod).rgb);
     if (side > 0. && uGlass.w > 0. && rd.z < -.2) {
       // The colours split only here, as they leave the glass. Splitting them
       // at every surface looks right on paper, but after a few bounces red,
@@ -397,10 +510,10 @@ void main() {
       vec3 a = rd - spread, b = rd + spread;
 #endif
       if (a.z < -.2 && b.z < -.2) {
-        c.r = linear1(textureLod(uB, (p.xy + a.xy * (gap / a.z)) * pm + .5, lod).r);
-        c.b = linear1(textureLod(uB, (p.xy + b.xy * (gap / b.z)) * pm + .5, lod).b);
+        c.r = linear1(textureLod(uB, (p.xy + a.xy * (gap / a.z)) * pm + uCover.zw, lod).r);
+        c.b = linear1(textureLod(uB, (p.xy + b.xy * (gap / b.z)) * pm + uCover.zw, lod).b);
 #ifdef FULL
-        c.g = linear1(textureLod(uB, (p.xy + g.xy * (gap / g.z)) * pm + .5, lod).g);
+        c.g = linear1(textureLod(uB, (p.xy + g.xy * (gap / g.z)) * pm + uCover.zw, lod).g);
 #endif
       }
     }
@@ -430,7 +543,7 @@ mediump vec3 linear(mediump vec3 c){return c*(c*(c*.305306+.682171)+.0125229);}
 #endif
 void main(){vec2 u=gl_FragCoord.xy*uAt.xy+uAt.zw;mediump vec3 c=textureLod(uB,u,uSharp).rgb;
 #ifdef SHADOW
-c=linear(c)*shade((u-.5)/uPic.xy);c=mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055,step(.0031308,c));
+c=linear(c)*shade((u-uPic.zw)/uPic.xy);c=mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055,step(.0031308,c));
 #endif
 o=vec4(c,1.);}`;
 // The glass laid over it, only where the word is.
@@ -451,7 +564,7 @@ mediump vec3 linear(mediump vec3 c){return c*(c*(c*.305306+.682171)+.0125229);}
 void main(){vec4 g=textureLod(uT,gl_FragCoord.xy*uTo.xy,0.);if(g.a<.002)discard;vec3 c=g.rgb;
 if(g.a<.998){vec2 u=gl_FragCoord.xy*uAt.xy+uAt.zw;mediump vec3 b=linear(textureLod(uB,u,uSharp).rgb);
 #ifdef SHADOW
-b*=shade((u-.5)/uPic.xy);
+b*=shade((u-uPic.zw)/uPic.xy);
 #endif
 c+=b*(1.-g.a);}
 c=mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055,step(.0031308,c));o=vec4(c+(h(gl_FragCoord.xy)-.5)/255.,1.);}`;
@@ -528,7 +641,7 @@ function openPicture(blob) {
   }
   if (!window.createImageBitmap) return plain();
   return createImageBitmap(blob).then(function (b) {
-    var k = Math.min(Math.max(cv.width / b.width, cv.height / b.height), 4096 / Math.max(b.width, b.height));
+    var k = Math.min(Math.max(Math.max(cv.width, shot ? shot.w * 1.5 : 0) / b.width, Math.max(cv.height, shot ? shot.h * 1.5 : 0) / b.height), 4096 / Math.max(b.width, b.height));
     if (k > .85) return b;
     return createImageBitmap(b, { resizeWidth: Math.round(b.width * k), resizeHeight: Math.round(b.height * k), resizeQuality: 'high' }).then(function (c) { b.close(); return c; }, function () { return b; });
   }).catch(plain);
@@ -560,32 +673,33 @@ function drawn(kind, W, H) {
   }
   return c;
 }
-var BACKS = [['type', 'Type'], ['sea', 'Sunset'], ['photo', 'Flowers'], ['lines', 'Lines']], photo = null, backId = 0;
+var BACKS = [['type', 'Type'], ['sea', 'Sunset'], ['photo', 'Flowers'], ['lines', 'Lines']], photo = null, backId = 0, ownBlob = null;
 function chooseBack(k) {
   var id = ++backId; S.back = k; if (back.video) { back.video.pause(); URL.revokeObjectURL(back.video.src); back.video = null; }
   document.querySelectorAll('.sw').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.k === k); });
   if (k === 'photo') return (photo = photo || fetch('blossom.jpg').then(function (r) { return r.blob(); })).then(openPicture).then(function (b) { if (id === backId) { setBack(b, b.width, b.height); back.avg = AVG.photo; wake(); } }, function () { photo = null; if (id === backId) chooseBack('sea'); });
-  if (k === 'own') return Promise.resolve();
-  var pr = Math.min(devicePixelRatio || 1, 2), W = Math.min(2560, Math.round(innerWidth * pr)), H = Math.round(W * innerHeight / innerWidth); if (H > 2560) { W = Math.round(W * 2560 / H); H = 2560; }
+  if (k === 'own') return ownBlob ? openPicture(ownBlob).then(function (b) { if (id === backId) { setBack(b, b.width, b.height); back.avg = average(b); wake(); } }) : Promise.resolve();
+  var pr = Math.min(devicePixelRatio || 1, 2), W = Math.min(2560, Math.max(shot ? shot.w : 0, Math.round(vw() * pr))), H = Math.round(W * vh() / vw()); if (H > 2560) { W = Math.round(W * 2560 / H); H = 2560; }
   setBack(drawn(k, W, H), W, H); back.avg = AVG[k]; wake(); return Promise.resolve();
 }
 function ownFile(f) {
   if (!f) return;
+  pan.x = pan.y = .5; pan.zoom = 1;
   if (/^video/.test(f.type)) {
     var v = document.createElement('video'); v.muted = v.loop = v.playsInline = true; v.src = URL.createObjectURL(f);
     v.play().then(function () {
-      chooseBack('own'); back.video = v; back.avg = average(v); back.fresh = true; wake();
+      ownBlob = null; chooseBack('own'); back.video = v; back.avg = average(v); back.fresh = true; wake();
       // Only when the video has a new frame, not every time the screen draws.
       if (v.requestVideoFrameCallback) (function next() { v.requestVideoFrameCallback(function () { if (back.video !== v) return; back.fresh = true; wake(); next(); }); })();
     }, function () { alert('This browser can\'t play that video.'); });
-  } else openPicture(f).then(function (b) { chooseBack('own'); setBack(b, b.width, b.height); back.avg = average(b); wake(); }).catch(function () { alert('That file isn\'t a picture this browser can open.'); });
+  } else openPicture(f).then(function (b) { ownBlob = null; chooseBack('own'); ownBlob = f; setBack(b, b.width, b.height); back.avg = average(b); wake(); }).catch(function () { alert('That file isn\'t a picture this browser can open.'); });
 }
 
 /* ── drawing ───────────────────────────────────────────────────────── */
 var view = { yaw: S.yaw, pitch: S.pitch, t: 0 }, held = false, raf = 0, last = 0, lastMove = -1e9, dirty = true;
 // bare=1 draws only the picture. For the bench, to see what is left without any glass.
 var BARE = Q.get('bare') === '1';
-var STILL = Math.round(num('samples', 24)), LOCK = num('lock', 0);   // lock=1 holds the full number of dots, for measuring
+var STILL = Math.round(num('samples', 24)), whenDone = null, LOCK = num('lock', 0);   // lock=1 holds the full number of dots, for measuring
 var still = 0, band = 0, bands = 1, busy = false, restart = true, scale = LOCK || (matchMedia('(pointer: coarse)').matches ? .8 : 1);
 // Something changed, draw it. moved() is for things that change on every
 // frame, like a finger. wake() is for things that change once.
@@ -598,7 +712,7 @@ function cam() {
   var a = view.yaw * Math.PI / 180, b = view.pitch * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), R = C.R;
   // column by column, turn around the upright axis first, then tip
   R[0] = ca; R[1] = sa * sb; R[2] = -sa * cb; R[3] = 0; R[4] = cb; R[5] = sb; R[6] = sa; R[7] = -ca * sb; R[8] = ca * cb;
-  var asp = cv.width / cv.height, key = S.persp + ' ' + S.zoom + ' ' + S.depth + ' ' + asp + ' ' + lift;
+  var asp = cv.width / cv.height, z = zone(), key = [S.persp, S.zoom, S.depth, asp, z.w, z.h, tucked.k].join(' ');
   if (fit.key !== key) {
     fit.key = key; var tan = Math.tan(S.persp * Math.PI / 360);
     // The word turns around its own middle, and its middle is always the
@@ -606,13 +720,13 @@ function cam() {
     // stand so the whole word fits, seen from the angle it opens at. It
     // doesn't change while it turns: that made it slide around instead of
     // turning on the spot.
-    var ya = START.yaw * Math.PI / 180, pa = START.pitch * Math.PI / 180, dist = 0, fx = (asp < 1 ? .88 : .84) * asp * tan, fy = (lift ? .25 : .66) * tan;
+    var ya = START.yaw * Math.PI / 180, pa = START.pitch * Math.PI / 180, dist = 0, fx = z.w * asp * tan, fy = z.h * tan;
     for (var i = 0; i < 8; i++) {
       var X = shape.w / 2 * (i & 1 ? 1 : -1), Y = shape.h / 2 * (i & 2 ? 1 : -1), Z = S.depth / 2 * (i & 4 ? 1 : -1), z1 = Z * Math.cos(ya) - X * Math.sin(ya);
       var wx = X * Math.cos(ya) + Z * Math.sin(ya), wy = Y * Math.cos(pa) - z1 * Math.sin(pa), wz = Y * Math.sin(pa) + z1 * Math.cos(pa);
       dist = Math.max(dist, wz + Math.abs(wx) / fx, wz + Math.abs(wy) / fy);
     }
-    dist /= S.zoom;
+    dist *= tucked.k / S.zoom;
     // Zoomed in far, the eye would end up inside the glass when the word turns
     // its end to you. From there on it zooms like a camera lens instead.
     var near = Math.hypot(shape.w, shape.h) * .56; if (dist < near) { tan *= dist / near; dist = near; }
@@ -622,21 +736,30 @@ function cam() {
   return C;
 }
 // The part of the screen the word can be in, from its eight corners.
-function bounds(W, H, out) {
-  var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, R = C.R, asp = cv.width / cv.height, up = lift * 2;
+function edges() {
+  var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, R = C.R, asp = cv.width / cv.height;
   for (var i = 0; i < 8; i++) {
     var x = (shape.w / 2 + .01) * (i & 1 ? 1 : -1), y = (shape.h / 2 + .01) * (i & 2 ? 1 : -1), z = (S.depth / 2 + .01) * (i & 4 ? 1 : -1);
-    var far = Math.max(.02, C.dist - (R[2] * x + R[5] * y + R[8] * z)) * C.tan, u = (R[0] * x + R[3] * y + R[6] * z) / far / asp, v = (R[1] * x + R[4] * y + R[7] * z) / far + up;
+    var far = Math.max(.02, C.dist - (R[2] * x + R[5] * y + R[8] * z)) * C.tan, u = (R[0] * x + R[3] * y + R[6] * z) / far / asp + off[0], v = (R[1] * x + R[4] * y + R[7] * z) / far + off[1];
     x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v);
   }
+  return [x0, y0, x1, y1];
+}
+function bounds(W, H, out) {
+  var e = edges(), x0 = e[0], y0 = e[1], x1 = e[2], y1 = e[3];
   out[0] = Math.min(W, Math.max(0, Math.floor((x0 * .5 + .5) * W) - 2)); out[1] = Math.min(H, Math.max(0, Math.floor((y0 * .5 + .5) * H) - 2));
   out[2] = Math.max(out[0], Math.min(W, Math.ceil((x1 * .5 + .5) * W) + 2)); out[3] = Math.max(out[1], Math.min(H, Math.ceil((y1 * .5 + .5) * H) + 2));
   return out;
 }
-var lift = 0, cover = [1, 1];   // on a phone the panel covers the lower half, so everything moves up
+// How much of the picture shows, where its middle is, and where the word sits.
+// Moving the word doesn't change the angle you see it at. It's like sliding the
+// lens of a camera instead of turning the camera.
+var cover = [1, 1], pan = { x: .5, y: .5, zoom: 1 }, off = [0, 0];
 function aim() {
   var va = cv.width / cv.height, ia = back.w / back.h; cover[0] = va > ia ? 1 : va / ia; cover[1] = va > ia ? ia / va : 1;
-  lift = panel && innerWidth <= 640 && panel.classList.contains('open') ? .2 : 0; cam();
+  cover[0] /= pan.zoom; cover[1] /= pan.zoom;
+  pan.x = Math.max(cover[0] / 2, Math.min(1 - cover[0] / 2, pan.x)); pan.y = Math.max(cover[1] / 2, Math.min(1 - cover[1] / 2, pan.y));
+  var z = zone(); off[0] = z.x + S.ox + tucked.x; off[1] = z.y + S.oy + tucked.y; cam();
   if (shadowOn() > 0 && !shape.mips) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fieldTex); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); shape.mips = true; }
 }
 function common(u, sh) {
@@ -649,8 +772,8 @@ function trace(kind, W, H, jx, jy, seed, sh) {
   var u = use(prog(kind, sh > 0)), asp = cv.width / cv.height, far = (C.dist + C.gap) * C.tan, dots = back.h * cover[1], rr = Math.max(.004, Math.min(S.round, S.depth / 2));
   common(u, sh);
   gl.uniform3f(u.uCam, C.eye[0], C.eye[1], C.eye[2]); gl.uniform3f(u.uHalf, shape.w / 2 + .006, shape.h / 2 + .006, S.depth / 2 + .002);
-  gl.uniform4f(u.uRay, 2 * C.tan * asp / W, 2 * C.tan / H, C.tan * asp * (2 * jx / W - 1), C.tan * (2 * jy / H - 1 - lift * 2));
-  gl.uniform4f(u.uPic, .5 / far / asp, .5 / far, Math.max(0, Math.log2(dots / cv.height)), Math.pow(dots / (2 * far), 2)); gl.uniform2f(u.uCover, cover[0], cover[1]);
+  gl.uniform4f(u.uRay, 2 * C.tan * asp / W, 2 * C.tan / H, C.tan * asp * (2 * jx / W - 1 - off[0]), C.tan * (2 * jy / H - 1 - off[1]));
+  gl.uniform4f(u.uPic, .5 / far / asp, .5 / far, Math.max(0, Math.log2(dots / cv.height)), Math.pow(dots / (2 * far), 2)); gl.uniform4f(u.uCover, cover[0], cover[1], pan.x + cover[0] * off[0] / 2, pan.y - cover[1] * off[1] / 2); gl.uniform2f(u.uOff, off[0] / 2, off[1] / 2);
   gl.uniform4f(u.uGlass, S.depth / 2 - rr, rr, S.ior, S.fringe); gl.uniform3fv(u.uAvg, back.avg); if (u.uSeed) gl.uniform1f(u.uSeed, seed);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
@@ -678,8 +801,8 @@ function present(t, k, sh) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, t);
   (BARE ? ['back'] : ['back', 'over']).forEach(function (kind) {
     var u = use(prog(kind, sh > 0)); common(u, sh);
-    gl.uniform4f(u.uAt, cover[0] / W, -cover[1] / H, .5 - cover[0] * .5, .5 + cover[1] * (.5 + lift));
-    if (u.uPic) gl.uniform4f(u.uPic, .5 / far / (W / H) * cover[0], -.5 / far * cover[1], 0, 0);
+    gl.uniform4f(u.uAt, cover[0] / W, -cover[1] / H, pan.x - cover[0] * .5, pan.y + cover[1] * .5);
+    if (u.uPic) gl.uniform4f(u.uPic, .5 / far / (W / H) * cover[0], -.5 / far * cover[1], pan.x + cover[0] * off[0] / 2, pan.y - cover[1] * off[1] / 2);
     gl.uniform1f(u.uSharp, Math.max(0, Math.log2(back.h * cover[1] / H)));
     if (u.uTo) { gl.uniform4f(u.uTo, k / roomW, k / roomH, 0, 0); bounds(W, H, place); gl.enable(gl.SCISSOR_TEST); gl.scissor(place[0], place[1], place[2] - place[0], place[3] - place[1]); }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -744,7 +867,7 @@ function rest(sh) {
     if (ms < 7 || ms > 14) work = Math.max(1 / 16, Math.min(8, did * Math.max(.25, Math.min(4, 10 / ms))));
     if (dirty || raf) return;
     if (still < STILL) return rest(sh);
-    info.settled = true; info.restMs = Math.round(performance.now() - changed); if (panel.classList.contains('open')) sync();
+    info.settled = true; info.restMs = Math.round(performance.now() - changed); if (shot) guide(); if (whenDone) { var f = whenDone; whenDone = null; f(sh); return; } if (panel.classList.contains('open')) sync();
     time(function (ms) { lag = Math.min(lag * 1.5, Math.max(.5, ms)); });
   });
 }
@@ -800,7 +923,8 @@ function frame(now) {
   if (moving || intro >= 0) raf = requestAnimationFrame(frame);
 }
 function size() {
-  var pr = Math.min(devicePixelRatio || 1, 2), w = Math.round(innerWidth * pr), h = Math.round(innerHeight * pr);
+  if (saving) return; placeIt();
+  var pr = Math.min(devicePixelRatio || 1, 2), w = Math.round(vw() * pr), h = Math.round(vh() * pr);
   if (w === cv.width && h === cv.height) return; cv.width = w; cv.height = h; mixing = 0;
   if (S.back !== 'photo' && S.back !== 'own' && back.src) chooseBack(S.back); wake();
   // A phrase may fit better on other lines now.
@@ -809,7 +933,7 @@ function size() {
 // Phones take the graphics chip away from pages in the background. When it
 // comes back, start over with what's still in memory.
 cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); });
-cv.addEventListener('webglcontextrestored', function () { gauge++; busy = false; back.src = null; start(); if (shape) sendShape(); if (back.video) { back.fresh = true; wake(); } else chooseBack(S.back === 'own' ? 'photo' : S.back); });
+cv.addEventListener('webglcontextrestored', function () { gauge++; busy = false; back.src = null; start(); if (shape) sendShape(); if (back.video) { back.fresh = true; wake(); } else chooseBack(S.back === 'own' && !ownBlob ? 'photo' : S.back); });
 
 /* ── opening ───────────────────────────────────────────────────────── */
 var intro = S.turn || Q.get('intro') === '0' || matchMedia('(prefers-reduced-motion: reduce)').matches ? -1 : 0, hinted = false;
@@ -825,21 +949,25 @@ var pts = new Map(), pinch = 0;
 cv.addEventListener('pointerdown', function (e) { cv.setPointerCapture(e.pointerId); intro = -1; unhint(); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (S.turn) { S.turn = false; } S.yaw = view.yaw; S.pitch = view.pitch; held = true; cv.classList.add('held'); sync(); });
 cv.addEventListener('pointermove', function (e) {
   var p = pts.get(e.pointerId); if (!p) return; var dx = e.clientX - p.x, dy = e.clientY - p.y;
-  if (pts.size === 2) { p.x = e.clientX; p.y = e.clientY; var a = Array.from(pts.values()), d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); if (pinch) S.zoom = Math.max(.4, Math.min(4, S.zoom * d / pinch)); pinch = d; sync(); return moved(); }
+  if (pts.size === 2) { p.x = e.clientX; p.y = e.clientY; var a = Array.from(pts.values()), d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); if (pinch) zoomBy(d / pinch); pinch = d; sync(); return moved(); }
+  if (shot && grab !== 'turn') { p.x = e.clientX; p.y = e.clientY; slide(dx / spot.w, dy / spot.h); return moved(); }
   view.yaw += dx * .4; view.pitch = Math.max(-89, Math.min(89, view.pitch + dy * .4));
   p.x = e.clientX; p.y = e.clientY; S.yaw = view.yaw; S.pitch = view.pitch; sync(); moved();
 });
-function up(e) { if (!pts.delete(e.pointerId)) return; pinch = 0; if (!pts.size) { held = false; cv.classList.remove('held'); if (S.turn) wake(); } }
+function up(e) { if (!pts.delete(e.pointerId)) return; pinch = 0; if (!pts.size) { held = false; tuckSoon(); cv.classList.remove('held'); if (S.turn) wake(); } }
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-cv.addEventListener('wheel', function (e) { e.preventDefault(); S.zoom = Math.max(.4, Math.min(4, S.zoom * Math.exp(-e.deltaY * .0016))); unhint(); sync(); moved(); }, { passive: false });
-cv.addEventListener('dblclick', function () { S.yaw = view.yaw = START.yaw; S.pitch = view.pitch = START.pitch; S.zoom = START.zoom; sync(); wake(); });
-cv.addEventListener('keydown', function (e) { var k = { ArrowLeft: [-6, 0], ArrowRight: [6, 0], ArrowUp: [0, -6], ArrowDown: [0, 6] }[e.key]; if (!k) return; e.preventDefault(); S.turn = false; intro = -1; unhint(); S.yaw = view.yaw += k[0]; S.pitch = view.pitch = Math.max(-89, Math.min(89, view.pitch + k[1])); sync(); wake(); });
+// What a drag, a pinch or an arrow key does while framing a cover.
+function slide(x, y) { if (grab === 'photo') { pan.x -= x * cover[0]; pan.y -= y * cover[1]; } else { S.ox = Math.max(-2, Math.min(2, S.ox + x * 2)); S.oy = Math.max(-2, Math.min(2, S.oy - y * 2)); } }
+function zoomBy(k) { if (shot && grab === 'photo') pan.zoom = Math.max(1, Math.min(6, pan.zoom * k)); else S.zoom = Math.max(.4, Math.min(4, S.zoom * k)); }
+cv.addEventListener('wheel', function (e) { e.preventDefault(); zoomBy(Math.exp(-e.deltaY * .0016)); unhint(); sync(); moved(); }, { passive: false });
+cv.addEventListener('dblclick', function () { if (shot && grab === 'photo') { pan.x = pan.y = .5; pan.zoom = 1; return wake(); } S.ox = S.oy = 0; S.yaw = view.yaw = START.yaw; S.pitch = view.pitch = START.pitch; S.zoom = START.zoom; tuck(true); sync(); wake(); });
+cv.addEventListener('keydown', function (e) { var k = { ArrowLeft: [-6, 0], ArrowRight: [6, 0], ArrowUp: [0, -6], ArrowDown: [0, 6] }[e.key]; if (!k) return; e.preventDefault(); if (shot && grab !== 'turn') { slide(k[0] / 400, k[1] / 400); return wake(); } S.turn = false; intro = -1; unhint(); S.yaw = view.yaw += k[0]; S.pitch = view.pitch = Math.max(-89, Math.min(89, view.pitch + k[1])); sync(); wake(); tuckSoon(); });
 
 /* ── controls ──────────────────────────────────────────────────────── */
 var SL = [['depth', 'Thickness', .08, .9, .01], ['round', 'Round edges', .01, .25, .005], ['ior', 'Bending', 1, 2.4, .01], ['fringe', 'Colour split', 0, .12, .002], ['frost', 'Frosted', 0, 1, .01], ['tint', 'Tint', 0, 2, .01], ['shine', 'Reflections', 0, 2, .01], ['shadow', 'Shadow', 0, 1.5, .01], ['gap', 'Distance to the picture', .3, 4, .05], ['yaw', 'Turn', -180, 180, 1], ['pitch', 'Tilt', -89, 89, 1], ['zoom', 'Zoom', .4, 4, .01], ['persp', 'Perspective', 6, 90, 1]];
 var panel = $('panel'), els = {};
 panel.innerHTML = '<label>Font<select id="font">' + FONTS.map(function (f) { return '<option value="fonts/' + f[1] + '.woff2">' + f[0] + '</option>'; }).join('') + '</select></label>' + SL.map(function (s) { return '<label>' + s[1] + '<output></output><input type="range" id="s-' + s[0] + '" min="' + s[2] + '" max="' + s[3] + '" step="' + s[4] + '"></label>'; }).join('') + '<div class="row"><button class="btn" id="turn" type="button">Turn by itself</button><button class="btn" id="reset" type="button">Reset</button></div><small id="stat"></small>';
-SL.forEach(function (s) { var i = $('s-' + s[0]); els[s[0]] = i; i.addEventListener('input', function () { S[s[0]] = +i.value; if (s[0] === 'yaw' || s[0] === 'pitch') { S.turn = false; intro = -1; view.yaw = S.yaw; view.pitch = S.pitch; } sync(); moved(); }); });
+SL.forEach(function (s) { var i = $('s-' + s[0]); els[s[0]] = i; i.addEventListener('input', function () { S[s[0]] = +i.value; if (s[0] === 'yaw' || s[0] === 'pitch') { S.turn = false; intro = -1; view.yaw = S.yaw; view.pitch = S.pitch; } sync(); moved(); }); i.addEventListener('change', tuckSoon); });
 // The numbers in the panel follow at most once per frame, and only while you
 // can see them.
 var shown = false;
@@ -851,10 +979,66 @@ function numbers() {
 }
 $('font').addEventListener('change', function () { S.font = this.value; build(); });
 $('turn').addEventListener('click', function () { S.turn = !S.turn; view.t = 0; intro = -1; if (S.turn) { S.yaw = view.yaw; S.pitch = view.pitch; } sync(); wake(); });
-$('reset').addEventListener('click', function () { var t = S.text, f = S.font, b = S.back; Object.assign(S, START, { text: t, font: f, back: b }); view.yaw = S.yaw; view.pitch = S.pitch; view.t = 0; sync(); wake(); });
-$('open').addEventListener('click', function () { var o = panel.classList.toggle('open'); this.setAttribute('aria-expanded', o); sync(); wake(); });
+$('reset').addEventListener('click', function () { var t = S.text, f = S.font, b = S.back; Object.assign(S, START, { text: t, font: f, back: b }); pan.x = pan.y = .5; pan.zoom = 1; view.yaw = S.yaw; view.pitch = S.pitch; view.t = 0; tuck(true); sync(); wake(); });
+$('open').addEventListener('click', function () { var o = panel.classList.toggle('open'); this.setAttribute('aria-expanded', o); sync(); size(); wake(); });
+// ── the cover ──
+$('app').innerHTML = Object.keys(APPS).map(function (k) { return '<option value="' + k + '">' + APPS[k].name + '</option>'; }).join('');
+Object.keys(APPS).forEach(function (k) { APPS[k].id = k; });
+function useCover(k) {
+  if (saving) return; shot = k ? APPS[k] : null; intro = -1; view.yaw = S.yaw; unhint(); S.ox = S.oy = 0; S.zoom = START.zoom; tucked = { k: 1, x: 0, y: 0 }; tucking++;
+  if (k) $('app').value = k; $('custom').hidden = k !== 'custom'; $('make').setAttribute('aria-pressed', !!k); hold('turn');
+  size(); if (shot) guideSoon(); if (S.back !== 'own' || ownBlob) chooseBack(S.back); wake(); return build().then(function () { tuck(true); });
+}
+function guideSoon() { $('note').textContent = ''; $('note').classList.remove('warn'); }
+function hold(k) { grab = k; document.querySelectorAll('[data-grab]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.grab === k); }); }
+$('make').addEventListener('click', function () { useCover(shot ? '' : $('app').value); });
+$('app').addEventListener('change', function () { useCover(this.value); });
+document.querySelectorAll('[data-grab]').forEach(function (b) { b.addEventListener('click', function () { hold(b.dataset.grab); }); });
+['cw', 'ch'].forEach(function (id) { $(id).addEventListener('change', function () {
+  var c = APPS.custom, v = Math.max(100, Math.min(4096, Math.round(+this.value) || 500)), m; this.value = v; c[id === 'cw' ? 'w' : 'h'] = v;
+  m = Math.min(c.w, c.h) * .06; c.free = [m, m, c.w - m, c.h - m]; useCover('custom');
+}); });
+function say(t) { var h = $('hint'); hinted = true; h.textContent = t; h.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(unhint, 5000); }
+// The picture at its real size, drawn by the same code as the one on screen,
+// with twice as many passes. Nothing leaves this device.
+function draw(w, h, passes) {
+  tuck(true); tucking++;
+  return new Promise(function (ok, no) {
+    if (!shape || !back.w || gl.isContextLost()) return no(Error('not ready'));
+    var v = back.video, was = STILL; saving = true; S.turn = false; intro = -1; if (v) v.pause();
+    var t = setTimeout(function () { whenDone = null; end(); no(Error('too slow')); }, 90000);
+    function end() { clearTimeout(t); STILL = was; saving = false; if (v) v.play(); size(); if (raf) cancelAnimationFrame(raf); raf = 0; dirty = true; changed = performance.now(); still = band = 0; info.settled = false; frame(changed); }
+    STILL = passes; cv.width = w; cv.height = h; mixing = 0; wake(); cancelAnimationFrame(raf); raf = 0; frame(performance.now());
+    whenDone = function (sh) {
+      // The browser throws the picture away after it's shown, so draw the last
+      // step again and copy it right here.
+      present(stillTex, 1, sh); var c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', { alpha: false }).drawImage(cv, 0, 0); end(); ok(c);
+    };
+  });
+}
+function blobOf(c, type, q) { return new Promise(function (ok) { c.toBlob(ok, type, q); }); }
+function coverFile() {
+  var a = shot, name = 'glass-type-' + (a.id === 'custom' ? a.w + 'x' + a.h : a.id);
+  return draw(a.w * (a.out || 1), a.h * (a.out || 1), 48).then(function (c) {
+    return blobOf(c, 'image/png').then(function (b) {
+      if (b.size <= a.max) return new File([b], name + '.png', { type: 'image/png' });
+      // Too big for them as a PNG. The best JPG that fits.
+      return (function next(q) { return blobOf(c, 'image/jpeg', q).then(function (j) { return j.size <= a.max || q < .4 ? new File([j], name + '.jpg', { type: 'image/jpeg' }) : next(q - .05); }); })(.95);
+    });
+  });
+}
+function giveFile(f) { var a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }
+$('save').addEventListener('click', function () {
+  if (saving || !shot) return; var b = this, a = shot; b.disabled = true; b.textContent = 'Drawing';
+  coverFile().then(function (f) {
+    var t = 'Saved, ' + a.w * (a.out || 1) + ' x ' + a.h * (a.out || 1) + '.' + (/jpg$/.test(f.name) ? ' As a JPG, because ' + a.name + ' takes ' + a.max / 1e6 + ' MB at most.' : '');
+    // On a phone this is the way to get it into your photos.
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f] }).catch(function (e) { if (e.name !== 'AbortError') { giveFile(f); say(t); } });
+    giveFile(f); say(t);
+  }).catch(function () { say('That didn\'t work. Try again, or pick a smaller size.'); }).then(function () { b.disabled = false; b.textContent = 'Download'; });
+});
 $('text').value = S.text; var tt = 0;
-function grow() { var t = $('text'); t.style.height = '40px'; t.style.height = Math.min(80, t.scrollHeight) + 'px'; }
+function grow() { var t = $('text'); t.style.height = '40px'; t.style.height = Math.min(80, t.scrollHeight) + 'px'; if (shot) size(); }
 $('text').addEventListener('input', function () { S.text = this.value; grow(); clearTimeout(tt); tt = setTimeout(build, 60); }); grow();
 $('own').addEventListener('click', function () { $('file').click(); }); $('file').addEventListener('change', function () { ownFile(this.files[0]); this.value = ''; });
 addEventListener('dragover', function (e) { e.preventDefault(); }); addEventListener('drop', function (e) { e.preventDefault(); ownFile(e.dataTransfer.files[0]); });
@@ -863,7 +1047,7 @@ document.querySelectorAll('.sw').forEach(function (b) { b.addEventListener('clic
 addEventListener('resize', size);
 document.addEventListener('visibilitychange', function () { last = 0; });
 
-window.Glass = { view: view, set: function (k, v) { S[k] = v; if (k === 'yaw' || k === 'pitch') { S.turn = false; intro = -1; view[k] = v; } if (k === 'text' || k === 'font') return build(); if (k === 'back') return chooseBack(v); lastMove = -1e9; fit.key = ''; wake(); }, cam: function () { fit.key = ''; return cam(); }, gl: function () { return gl; }, report: function () { return Object.assign({}, S, info, { still: still, half: canHalf }); }, wake: wake };
+window.Glass = { view: view, set: function (k, v) { S[k] = v; if (k === 'yaw' || k === 'pitch') { S.turn = false; intro = -1; view[k] = v; } if (k === 'text' || k === 'font') return build(); if (k === 'back') return chooseBack(v); lastMove = -1e9; fit.key = ''; wake(); }, cam: function () { fit.key = ''; return cam(); }, gl: function () { return gl; }, cover: useCover, report: function () { return Object.assign({}, S, info, { pan: Object.assign({}, pan), tucked: tucked, app: shot && shot.id,  still: still, half: canHalf }); }, wake: wake };
 start(); size(); chooseBack(S.back); build();
 })();
 </script>
