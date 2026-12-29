@@ -1,2 +1,5 @@
+# made by tools/site.mjs
+site/
+
 # macOS folder metadata
 .DS_Store
