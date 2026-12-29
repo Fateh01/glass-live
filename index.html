@@ -423,7 +423,8 @@ mediump float linear1(mediump float c) { return c * (c * (c * .305306 + .682171)
 mediump vec3 linear(mediump vec3 c) { return c * (c * (c * .305306 + .682171) + .0125229); }
 // How much bounces off instead of going in, more the flatter it hits.
 float mirror(float c, float n) { float q = 1. + min(c, 0.), r = (1. - n) / (1. + n), q2 = q * q; r *= r; return r + (1. - r) * q2 * q2 * q; }
-mediump vec3 lights(vec3 d, float lod) { mediump float u = d.y * .5 + .5; mediump float e = textureLod(uE, d, lod).r; return uAvg * mix(.1, .55, u * u) + .02 + e * e * 4.; }
+mediump vec3 room(vec3 d) { mediump float u = d.y * .5 + .5; return uAvg * mix(.1, .55, u * u) + .02; }
+mediump vec3 lights(vec3 d, float lod) { mediump float e = textureLod(uE, d, lod).r; return room(d) + e * e * 4.; }
 #ifdef SHADOW
 uniform float uShadow;
 mediump float shade(vec2 h) {
@@ -511,10 +512,10 @@ void main() {
   float gap = -uLook.x - p.z;
   vec2 h = p.xy + rd.xy * (gap / min(rd.z, -.03));
 #ifdef FULL
-  float lod = uPic.z, le = 0., j = fract(uSeed * .618034) - .5;
+  float lod = uPic.z, j = fract(uSeed * .618034) - .5;
 #else
   vec2 hx = dFdx(h), hy = dFdy(h);
-  float lod = clamp(.5 * log2(max(dot(hx, hx), dot(hy, hy)) * uPic.w), uPic.z, uPic.z + 7.) + uLook.w * 5., le = log2(max(length(fwidth(rd)) * 40., 1.));
+  float lod = clamp(.5 * log2(max(dot(hx, hx), dot(hy, hy)) * uPic.w), uPic.z, uPic.z + 7.) + uLook.w * 5.;
 #endif
   if (met == 0) { o = vec4(0.); return; }
 
@@ -546,7 +547,9 @@ void main() {
     c *= shade(h);
 #endif
   }
-  if (far > 0.) c = mix(c, lights(rd, le), far);
+  // Light that misses the picture only sees the dark room, not the lamps. In
+  // tight corners a few dots found a lamp and looked like chips in the glass.
+  if (far > 0.) c = mix(c, room(rd), far);
   o = vec4(min(c * thr * exp(-len * uLook.y * vec3(1.6, .55, .75)) + first, vec3(4.)), 1.);
 }
 `;
