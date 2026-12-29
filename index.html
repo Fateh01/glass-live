@@ -6,7 +6,7 @@
 <title>Glass Type</title>
 <meta name="description" content="Write something in real looking glass, turn it, and save it as a cover photo or copy the code.">
 <link rel="preload" href="fonts/oleo-script-swash-caps-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="blossom.jpg" as="fetch" crossorigin>
+<link rel="preload" href="photos/blossom.jpg" as="fetch" crossorigin>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -48,9 +48,12 @@
   [hidden] { display: none !important; }
   .sw { width: 40px; height: 40px; border-radius: 10px; border: 0; padding: 0; cursor: pointer; background-size: cover; background-position: center; opacity: .8; flex: none; }
   .sw[data-k=type] { background: repeating-linear-gradient(0deg, #e8451f 0 3px, #fff3e4 3px 5px); }
-  .sw[data-k=sea] { background: linear-gradient(#16224f, #b0709f 45%, #ffc98a 70%, #31406f 71%, #101a3c); }
   .sw[data-k=lines] { background: repeating-linear-gradient(90deg, #14151a 0 2px, #f3f1ea 2px 5px); }
-  .sw[data-k=photo] { background: url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAwADADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDzKiiimIKKKKACiiikMK27Pwze3eknUFZFDsFgjzlpucHAHTHv2rErf0DU7uSaLTGRp4JCFwv30UcnafTGc+tNDVr6lO80DUbK1a6lhU26EBpFkU4yccjORz7VmV6cY9Js/D9xayyPJDLJgu5OBhsjjuPxrjLsaLBcP5cMktvKOVVzuhPPKnGCPY02rFSjroZj2u2FZFnikyASqk5XOeuRjjH6irWg2tpc6osWoSPDFsLBgwXnGR17UzS7u3sdVjuHiM0KPkI4BBH+0O/HarmsS29zq01wn+kxggRoY/KUptwOhyNvGPWkJJMxKcjvGweNmVh0KnBptFBBam1G7nhiikmOyJPLUDj5fQ46/jXWeHE0m8kNxNBAvlbI4UdSittBLMxzjJ/WuJq1b30kNs9s6iSB+Sp4wfY9ugoTLjKx2etWOlpoMlzp8k0a2wys20nzWfkAjtjoCelcET61of2mV0mSxSP/AFzAySMTuOD8o64xWdQxO3Q//9k=) center / cover; }
+  .sw[data-k=photo] { background-image: url(data:image/webp;base64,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); }
+  .sw[data-k=silk] { background-image: url(data:image/webp;base64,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); }
+  .sw[data-k=velvet] { background-image: url(data:image/webp;base64,UklGRrwCAABXRUJQVlA4ILACAABQEgCdASpYAFgAPpVCm0qlo6YnK5FKyOASiWRtXE9nuwan6jzlb53cxGjIAAIH0rY57CnRmcBHX2eLOg3z6MVsN0SIGVSg+HjLc294AzkFG8omiZ1YJGMlf+S7/+QzP86Ym+NG95kmhhnGijhxLujygJ1vJIOAhEup2+X36hoJNq2wX8uhInnzm+pIy5s2+fH75hdLHhrWmfCYgAD+I0pjZC2GpEB70u//OJehluwPJKCHwLhHo+rP3/+PonGe+u34nPaj6C//FsGvsxiP8U8KlX5BCCrvI7yV+V+Ko4wZ6fPGEuUL5AyRGtq7FJB8u6XJGgwFdbup7hVcDzWrvtiz8vV7hkvUiQTC/JlFPCgCmMtMqYP60t1QCwUVCNa3UuMdZsfWsATYLcfqFX/WaqLMbLbGRQ1nS0CGURE/VXOxEPD5L58JMqN7kd5vfHzlCAb3AZ5DCOMqPYB/ODIuQ6UQ6U9/UnKi2qva7OcNC+cT3RTjnfINrHCza1ihHVXWFv2pr3p9BH/y3KeqF8Ip8mj7QwIFGqIHYomWz4UvrQdTzdYXDRL1zPmaUwyyu+Sz1p6KLA7ax+b1B2XD9kgUN9whBZKH5aNLaz1yQoRt7wQFslSg/CYTC74zKbOhpxHgCEqVyV6jo3397JyJoUvJu19LkHg/Rv30vi4Xd78YZohJud/JJJnlUSBgZYCP+4a2qgdbeKhCLYqVK+4NkRT+/NvuA0obYNVBtwyGuQTPwn/W3+83uf5XaWNeBvEzVlstwrcd6frLqhxs9dbxY0spVu+8CW1vh8jsWkLsI4uUvlTP+v/q2bNs/WI/2ANK02K25nNzBEXdMMjZFSsGUoPuOhMgeDuvthz2NBmwftUCZuBmD/Q3dFOKwW1Ola3mrU+XagAcF9Ltve2OrY3wSDbJDgAA); }
+  .sw[data-k=threads] { background-image: url(data:image/webp;base64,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); }
+  .sw[data-k=blocks] { background-image: url(data:image/webp;base64,UklGRjQDAABXRUJQVlA4ICgDAABwEgCdASpYAFgAPpU+mUglo6KhLjQNMLASiUAXUAj63BasJI8bMYnGTvtUOiGiTKrzhSp2NG3odB6j8NgSxRD+SFIt5pRYGV08e1XA3SPbWEEG9n6RGBKrT4mTfdOqf8bjkVJB/uiOcH/pUPlAQ+xs2G3hFr3MqVyfuGXByBNWqJGxbH/AEJnPWGy9x45va+xg8e1wf01mIWfOKwAA/vvhLvp8/Sn0conDd4db0188qNtxgl3EOZ8+YPlYCn0MsGTN2uba4YRkSFiC51yQUwMM8osjD2QVh3QfD5m+BKd+AGlabgmwbx4p6XtrlPye3jpXfQTupB9XScdi4Nk5wGdMnmy64BHWa3QTl/yKvjPh1SI+OgI1c7vdNdX/4So2HyCyr9iaN6IMU1NvOPjPXX13KgoLEqnMTc/ZDNbDPDTYfiMoJ1kN/+feKwzWNE2PAvTGARWnvqpK7B5r/h/YW5ol/ilZgUsJbmRMueazWxl2BEil0hROZtAoVzpmnC4P7ncLjf/7udIVzzJl5YoD61x5W8BhMe7U5kyYcGAQnu0iBzZxD+qVj4uFJXYNvaB8HY5mniTZ7ioLkpilzbqw95jFelAWwBYyYhep2TwgNwy4Qb8JoFoRzKhkpyiXFQpPnIB9YlYizOrTlwuqd78HPFbVGcnVoQcd/n6HDSM8Hod7uDczyUEEKr2Lkd+co1/hrWA03+kx7qJ/KTOQrQiYgqvQIzxSbrD63dBk6h8ZV13uAjqjYQB+Ksf1mpSdYd077cp1hOd9/lvEGAVrZ2KVqatAtmteDP9sC+hMAXV+QyzRtlSC1XhbBd85gVpsXBSrJa0Yh+KxcoccB5yjLf1E8hVulMgYnaoWqvx7IRs7Uf2tO2PDWCT7TvijK+H7Mn+of55popaujfv8F40A1uxC1mtHMoODqdt5SIy4ldOt+c//SySzfJXugSgkYaHFAxoScAcc28Fm1h3n1WkVnQyFn/Fn+d8mPKGb8epFCHnw47lBFal9BV4HqRu7ON4RIoKla4xpJ9wMTfVIx4K3k7rfcEV9uoVpAWk6bXLqj666URSEsRa5IRuaoVgA); }
   .sw[aria-pressed=true] { box-shadow: 0 0 0 2px rgba(18,18,20,1), 0 0 0 4px #fff; opacity: 1; }
   .btn { height: 40px; padding: 0 14px; border: 0; border-radius: 10px; background: rgba(255,255,255,.09); color: #fff; font: 500 13px/1 inherit; font-family: inherit; cursor: pointer; white-space: nowrap; }
   .btn[aria-expanded=true], .btn[aria-pressed=true] { background: #fff; color: #111; }
@@ -660,7 +663,7 @@ function average(src) {
   return s.map(function (v) { return .07 + v; });
 }
 // Worked out once for the ones that come with the page.
-var AVG = { photo: [.0776, .0751, .0777], sea: [.452, .2943, .323], type: [.9649, .4762, .3909], lines: [.5215, .5136, .4872] };
+var AVG = { type: [.9649, .4762, .3909], lines: [.5215, .5136, .4872]/*page*/, photo: [.0776, .0751, .0777], silk: [.1285, .1022, .0943], velvet: [.3042, .1018, .1694], threads: [.0754, .1079, .1153], blocks: [.0702, .0741, .0762]/*end*/ };
 // Decoded off the main thread, and no bigger than this screen can show.
 function openPicture(blob) {
   function plain() {
@@ -683,31 +686,25 @@ function drawn(kind, W, H) {
   } else if (kind === 'lines') {
     g.fillStyle = '#f3f1ea'; g.fillRect(0, 0, W, H); g.fillStyle = '#14151a';
     var st = 46 * k; for (x = (W / 2) % st - st; x < W; x += st) g.fillRect(x, 0, st * .42, H);
-  } else {
-    var hz = H * .7, sx = W * .6, sy = H * .585, r = 88 * k, rnd = 7;
-    function R() { rnd = (rnd * 16807) % 2147483647; return rnd / 2147483647; }
-    var sky = g.createLinearGradient(0, 0, 0, hz); [[0, '#16224f'], [.35, '#4a4a92'], [.62, '#b0709f'], [.82, '#f2937a'], [1, '#ffc98a']].forEach(function (s) { sky.addColorStop(s[0], s[1]); });
-    g.fillStyle = sky; g.fillRect(0, 0, W, hz);
-    var glow = g.createRadialGradient(sx, sy, 0, sx, sy, W * .62); for (i = 0; i <= 12; i++) { x = i / 12; glow.addColorStop(x, 'rgba(255,' + Math.round(232 - 50 * x) + ',' + Math.round(180 - 60 * x) + ',' + (.85 * Math.pow(1 - x, 3.2)).toFixed(3) + ')'); }
-    g.fillStyle = glow; g.fillRect(0, 0, W, hz); g.fillStyle = '#fff4d6'; g.beginPath(); g.arc(sx, sy, r, 0, 7); g.fill();
-    var sea = g.createLinearGradient(0, hz, 0, H); [[0, '#c9807f'], [.12, '#7a5c86'], [.5, '#2f3a6e'], [1, '#101a3c']].forEach(function (s) { sea.addColorStop(s[0], s[1]); });
-    g.fillStyle = sea; g.fillRect(0, hz, W, H - hz);
-    // The sun on the water: many short soft strokes, longer and wider toward you
-    for (i = 0; i < 520; i++) {
-      var d = Math.pow(R(), 1.5), sp = r * (.55 + d * 1.5), off = (R() + R() + R() - 1.5) * sp, len = (10 + 60 * d) * (.4 + R()) * k; y = hz + d * (H - hz);
-      g.fillStyle = 'rgba(255,' + Math.round(222 - 40 * d) + ',' + Math.round(172 - 40 * d) + ',' + (.5 * (1 - Math.abs(off) / sp / 1.5) * (1 - d * .75)).toFixed(3) + ')';
-      g.beginPath(); g.ellipse(sx + off, y, len, (1 + 3.4 * d) * k, 0, 0, 7); g.fill();
-    }
   }
   return c;
 }
-var BACKS = [['type', 'Type'], ['sea', 'Sunset'], ['photo', 'Flowers'], ['lines', 'Lines']], photo = null, backId = 0, ownBlob = null;
+/*page*/// The photos that come with it. They're from Unsplash and not mine.
+var PHOTOS = {
+  photo: ['Flowers', 'photos/blossom.jpg', 'David Brooke Martin'],
+  silk: ['Silk', 'photos/silk.webp', 'Veli Batuhan Aytac'],
+  velvet: ['Velvet', 'photos/velvet.webp', 'Shubham Dhage'],
+  threads: ['Threads', 'photos/threads.webp', 'Mohammad Dadkhah'],
+  blocks: ['Blocks', 'photos/blocks.webp', 'Steve A Johnson']
+};
+/*end*/var photos = {}, backId = 0, ownBlob = null;
 function chooseBack(k) {
   var id = ++backId; S.back = k; if (back.video) { back.video.pause(); URL.revokeObjectURL(back.video.src); back.video = null; }
 /*page*/  document.querySelectorAll('.sw').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.k === k); });/*end*/
-  if (k === 'photo') return (photo = photo || /*page*/fetch('blossom.jpg').then(function (r) { return r.blob(); })/*end*//*site picture() site*/).then(openPicture).then(function (b) { if (id === backId) { setBack(b, b.width, b.height); back.avg = /*page*/AVG.photo/*end*//*site average(b) site*/; wake(); } }, function () { photo = null; if (id === backId) chooseBack('sea'); });
+  if (/*page*/PHOTOS[k]/*end*//*site k === 'photo' site*/) return (photos[k] = photos[k] || /*page*/fetch(PHOTOS[k][1]).then(function (r) { if (!r.ok) throw Error(k); return r.blob(); })/*end*//*site picture() site*/).then(openPicture).then(function (b) { if (id === backId) { setBack(b, b.width, b.height); back.avg = /*page*/AVG[k]/*end*//*site average(b) site*/; wake(); } }, function () { photos[k] = null; if (id === backId) chooseBack('type'); });
   if (k === 'own') return ownBlob ? openPicture(ownBlob).then(function (b) { if (id === backId) { setBack(b, b.width, b.height); back.avg = average(b); wake(); } }) : Promise.resolve();
   var pr = Math.min(devicePixelRatio || 1, 2), W = Math.min(2560, Math.max(shot ? shot.w : 0, Math.round(vw() * pr))), H = Math.round(W * vh() / vw()); if (H > 2560) { W = Math.round(W * 2560 / H); H = 2560; }
+  if (!AVG[k]) k = S.back = 'type';
   setBack(drawn(k, W, H), W, H); back.avg = AVG[k]; wake(); return Promise.resolve();
 }
 /*page*/function ownFile(f) {
@@ -961,7 +958,7 @@ function size() {
   if (saving) return; placeIt();
   var pr = Math.min(devicePixelRatio || 1, 2), w = Math.round(vw() * pr), h = Math.round(vh() * pr);
   if (w === cv.width && h === cv.height) return; cv.width = w; cv.height = h; mixing = 0;
-  if (S.back !== 'photo' && S.back !== 'own' && back.src) chooseBack(S.back); wake();
+  if ((S.back === 'type' || S.back === 'lines') && back.src) chooseBack(S.back); wake();
   // A phrase may fit better on other lines now.
   if (shape && /\s/.test(S.text.trim())) { clearTimeout(tt); tt = setTimeout(build, 120); }
 }
@@ -1085,7 +1082,7 @@ var SOURCE = document.currentScript.textContent;
 function dataOf(b) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = no; r.readAsDataURL(b); }); }
 function fileOf(url) { return fetch(url).then(function (r) { if (!r.ok) throw Error(url); return r.blob(); }); }
 function pictureOf() {
-  if (S.back === 'photo') return fileOf('blossom.jpg').then(dataOf);
+  if (PHOTOS[S.back]) return fileOf(PHOTOS[S.back][1]).then(dataOf);
   if (S.back !== 'own') return Promise.resolve('');
   var src = back.video || back.src, k = Math.min(1, 1600 / Math.max(back.w, back.h)), c = document.createElement('canvas'); c.width = Math.round(back.w * k); c.height = Math.round(back.h * k);
   c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return Promise.resolve(c.toDataURL('image/jpeg', .86));
@@ -1105,7 +1102,7 @@ function siteCode() {
       set('text: ' + text(o.text.trim() || 'Glass'), '\\n starts a new line'),
       '  // font: "my-font.woff2",      your own font instead of ' + font[0],
       '  // picture: "my-photo.jpg",    your own picture behind it, from your own site',
-      d[1] ? '  // back: "sea",               a drawn one instead: "sea", "type" or "lines"' : set('back: ' + text(o.back), '"sea", "type" or "lines"'),
+      d[1] ? '  // back: "type",              a drawn one instead: "type" or "lines"' : set('back: ' + text(o.back), '"type" or "lines"'),
       set('depth: ' + n(o.depth), 'how thick the glass is'), set('round: ' + n(o.round), 'how round the edges are'), set('ior: ' + n(o.ior), 'how much it bends. 1 is nothing, 1.5 is real glass'),
       set('fringe: ' + n(o.fringe), 'how far the colours split'), set('frost: ' + n(o.frost), 'how frosted it is, 0 to 1'), set('tint: ' + n(o.tint), 'how much colour the glass has'), set('shine: ' + n(o.shine), 'reflections'), set('shadow: ' + n(o.shadow), '-1 picks what suits the picture'),
       set('gap: ' + n(o.gap), 'how far behind the glass the picture is'), set('yaw: ' + n(yaw), 'turned sideways, in degrees'), set('pitch: ' + n(o.pitch), 'tipped, in degrees'), set('zoom: ' + n(o.zoom), '1 fits the box'), set('persp: ' + n(o.persp), 'small is flat, big is dramatic'),
@@ -1114,7 +1111,7 @@ function siteCode() {
       '<!-- 3. The rest. No need to change anything here. For your own page you need the',
       '     box and all three script blocks.',
       '     Glass Type, MIT License, Copyright (c) 2026 fateh01',
-      '     The font inside is ' + font[0] + ', ' + font[2] + (S.back === 'photo' ? '\n     The photo is by David Brooke Martin, from Unsplash' : '') + ' -->',
+      '     The font inside is ' + font[0] + ', ' + font[2] + (PHOTOS[S.back] ? '\n     The photo is by ' + PHOTOS[S.back][2] + ', from Unsplash' : '') + ' -->',
       '<script>', 'window.GLASS_TYPE_FILES = { font: "' + d[0] + '", picture: "' + d[1] + '" };', '<\/script>', '<script>' + engine + '<\/script>', '</body>', '</html>', ''].join('\n');
   });
 }
@@ -1134,7 +1131,7 @@ function grow() { var t = $('text'); t.style.height = '40px'; t.style.height = M
 $('text').addEventListener('input', function () { S.text = this.value; grow(); clearTimeout(tt); tt = setTimeout(build, 60); }); grow();
 $('own').addEventListener('click', function () { $('file').click(); }); $('file').addEventListener('change', function () { ownFile(this.files[0]); this.value = ''; });
 addEventListener('dragover', function (e) { e.preventDefault(); }); addEventListener('drop', function (e) { e.preventDefault(); ownFile(e.dataTransfer.files[0]); });
-$('swatches').innerHTML = BACKS.map(function (b) { return '<button class="sw" type="button" data-k="' + b[0] + '" aria-label="' + b[1] + ' behind the word" title="' + b[1] + '"></button>'; }).join('');
+$('swatches').innerHTML = ['photo', 'silk', 'velvet', 'threads', 'blocks', 'type', 'lines'].map(function (k) { var n = PHOTOS[k] ? PHOTOS[k][0] : k === 'type' ? 'Text' : 'Stripes'; return '<button class="sw" type="button" data-k="' + k + '" aria-label="' + n + ' behind the word" title="' + n + (PHOTOS[k] ? ', photo by ' + PHOTOS[k][2] : '') + '"></button>'; }).join('');
 document.querySelectorAll('.sw').forEach(function (b) { b.addEventListener('click', function () { chooseBack(b.dataset.k); }); });
 addEventListener('resize', size);
 /*end*//*site
