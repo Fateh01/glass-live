@@ -7,7 +7,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='a'%3E%3Cstop stop-color='%23ff7d6b'/%3E%3Cstop offset='.5' stop-color='%23c9f2d8'/%3E%3Cstop offset='1' stop-color='%23a792ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='%2324262b'/%3E%3Cpath d='M22 11a7.500 7.500 0 1 0 1 6h-6' fill='none' stroke='url(%23a)' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <meta name="description" content="Write something in real looking glass, turn it, and save it as a cover photo or copy the code.">
 <link rel="preload" href="fonts/oleo-script-swash-caps-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="photos/blossom.jpg" as="fetch" crossorigin>
+<link rel="preload" href="photos/blossom.jpg" as="fetch" crossorigin media="not all and (max-aspect-ratio: 4/5)">
+<link rel="preload" href="photos/blossom-tall.webp" as="fetch" crossorigin media="(max-aspect-ratio: 4/5)">
 <style>
   /* The controls are one soft dark material. Things you can press stand out of
      it, things you fill in or have pressed are pushed into it. The light comes
@@ -753,11 +754,17 @@ var PHOTOS = {
   threads: ['Threads', 'photos/threads.webp', 'Mohammad Dadkhah'],
   blocks: ['Blocks', 'photos/blocks.webp', 'Steve A Johnson']
 };
+// Every photo also has a tall version, for a phone held upright. It's the same
+// one on its side. Cutting a tall slice out of the middle lost most of it.
+var tall = false;
+function upright() { return vw() / vh() <= .8; }
+function photoFile(k) { return tall ? PHOTOS[k][1].replace(/\.\w+$/, '-tall.webp') : PHOTOS[k][1]; }
 /*end*/var photos = {}, backId = 0, ownBlob = null;
 function chooseBack(k) {
   var id = ++backId; S.back = k; if (back.video) { back.video.pause(); URL.revokeObjectURL(back.video.src); back.video = null; }
 /*page*/  document.querySelectorAll('.sw').forEach(function (b) { b.setAttribute('aria-pressed', (b.dataset.k || 'own') === k); });/*end*/
-  if (/*page*/PHOTOS[k]/*end*//*site k === 'photo' site*/) return (photos[k] = photos[k] || /*page*/fetch(PHOTOS[k][1]).then(function (r) { if (!r.ok) throw Error(k); return r.blob(); })/*end*//*site picture() site*/).then(openPicture).then(function (b) { if (id === backId) { setBack(b, b.width, b.height); back.avg = /*page*/AVG[k]/*end*//*site average(b) site*/; wake(); } }, function () { photos[k] = null; if (id === backId) chooseBack('type'); });
+  var file = k; /*page*/tall = upright(); if (PHOTOS[k]) file = photoFile(k);/*end*/
+  if (/*page*/PHOTOS[k]/*end*//*site k === 'photo' site*/) return (photos[file] = photos[file] || /*page*/fetch(file).then(function (r) { if (!r.ok) throw Error(k); return r.blob(); })/*end*//*site picture() site*/).then(openPicture).then(function (b) { if (id === backId) { setBack(b, b.width, b.height); back.avg = /*page*/AVG[k]/*end*//*site average(b) site*/; wake(); } }, function () { photos[file] = null; if (id === backId) chooseBack('type'); });
   if (k === 'own') return ownBlob ? openPicture(ownBlob).then(function (b) { if (id === backId) { setBack(b, b.width, b.height); back.avg = average(b); wake(); } }) : Promise.resolve();
   var pr = Math.min(devicePixelRatio || 1, 2), W = Math.min(2560, Math.max(shot ? shot.w : 0, Math.round(vw() * pr))), H = Math.round(W * vh() / vw()); if (H > 2560) { W = Math.round(W * 2560 / H); H = 2560; }
   if (!AVG[k]) k = S.back = 'type';
@@ -1017,7 +1024,7 @@ function size() {
   if (saving) return; placeIt();
   var pr = Math.min(devicePixelRatio || 1, 2), w = Math.round(vw() * pr), h = Math.round(vh() * pr);
   if (w === cv.width && h === cv.height) return; cv.width = w; cv.height = h; mixing = 0;
-  if ((S.back === 'type' || S.back === 'lines') && back.src) chooseBack(S.back); wake();
+  if (back.src && (S.back === 'type' || S.back === 'lines'/*page*/ || PHOTOS[S.back] && tall !== upright()/*end*/)) chooseBack(S.back); wake();
   // A phrase may fit better on other lines now.
   if (shape && /\s/.test(S.text.trim())) { clearTimeout(tt); tt = setTimeout(build, 120); }
 }
@@ -1207,7 +1214,7 @@ var looks = new IntersectionObserver(function (e) {
 site*/
 document.addEventListener('visibilitychange', function () { last = 0; });
 
-window.Glass = { view: view, set: function (k, v) { S[k] = v; if (k === 'yaw' || k === 'pitch') { S.turn = false; intro = -1; view[k] = v; } if (k === 'text' || k === 'font') return build(); if (k === 'back') return chooseBack(v); lastMove = -1e9; fit.key = ''; wake(); }, cam: function () { fit.key = ''; return cam(); }, gl: function () { return gl; }, /*page*/cover: useCover, edges: function () { aim(); return edges(); }, /*end*/report: function () { return Object.assign({}, S, info, { pan: Object.assign({}, pan), tucked: tucked, app: shot && shot.id,  still: still, half: canHalf }); }, wake: wake/*site , dispose: function () { gone = true; fits.disconnect(); looks.disconnect(); if (raf) cancelAnimationFrame(raf); gauge++; if (worker) worker.terminate(); var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); cv.remove(); delete window.Glass; } site*/ };
+window.Glass = { view: view, set: function (k, v) { S[k] = v; if (k === 'yaw' || k === 'pitch') { S.turn = false; intro = -1; view[k] = v; } if (k === 'text' || k === 'font') return build(); if (k === 'back') return chooseBack(v); lastMove = -1e9; fit.key = ''; wake(); }, cam: function () { fit.key = ''; return cam(); }, gl: function () { return gl; }, /*page*/cover: useCover, edges: function () { aim(); return edges(); }, /*end*/report: function () { return Object.assign({}, S, info, { pan: Object.assign({}, pan), tucked: tucked, app: shot && shot.id, pic: [back.w, back.h],  still: still, half: canHalf }); }, wake: wake/*site , dispose: function () { gone = true; fits.disconnect(); looks.disconnect(); if (raf) cancelAnimationFrame(raf); gauge++; if (worker) worker.terminate(); var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); cv.remove(); delete window.Glass; } site*/ };
 start(); size(); chooseBack(S.back); build();
 })();
 </script>

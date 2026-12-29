@@ -110,7 +110,8 @@ different way when nothing is on top of it, but I haven't proven that. If you
 put the glass over a whole phone screen with nothing on it, expect the middle
 column.
 
-This is run `2026-12-29-296baudf`.
+This is run `2026-12-29-296baudf`. Since then, phones held upright get a tall
+version of the photo. The glass itself didn't change.
 
 The first visit costs more. On that phone the page freezes for about a quarter
 of a second while it loads.
