@@ -56,7 +56,7 @@
   .btn.go:hover { color: #000; }
   .btn.go:active, .btn.go:disabled { background: #cfd2d8; color: #3c3f46; box-shadow: inset 2px 2px 6px rgba(20,24,34,.45); }
   select { appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23a9adb6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 2l4 4 4-4'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 15px center !important; }
-  .bar :focus-visible, .panel :focus-visible, .top :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .bar :focus-visible, .panel :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   [hidden] { display: none !important; }
 
   .pics { flex: 1 1 auto; display: flex; gap: 10px; align-items: center; }
@@ -88,7 +88,6 @@
   .note.warn { color: #ffc45c; }
 
   .top { position: fixed; left: 22px; top: calc(18px + env(safe-area-inset-top)); font-size: 14px; font-weight: 600; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.7); }
-  .top a { color: inherit; font-weight: 500; margin-left: 12px; text-underline-offset: 3px; border-radius: 4px; }
   .framed .top { display: none; }
 
   .panel { position: fixed; right: 18px; top: 18px; width: 304px; max-height: calc(100% - 36px); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #4a4e57 transparent; padding: 20px 20px 14px; border-radius: 26px; background: var(--base); box-shadow: var(--slab); display: none; }
@@ -127,7 +126,7 @@
 <div id="err"></div>
 <div class="guide" id="guide"></div>
 <div class="hint" id="hint" role="status"></div>
-<div class="top">Glass Type <a href="https://github.com/Fateh01/glass-type">GitHub</a></div>
+<div class="top">Glass Type</div>
 <div class="bar" id="bar">
   <div class="cover">
     <select id="app" aria-label="Where the cover is for"></select>

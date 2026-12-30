@@ -126,7 +126,7 @@ When nothing moves, it doesn't draw at all.
 | Chrome, on Mac and Android | works |
 | Safari, on Mac | works |
 | Firefox | passes a short automatic test, I haven't used it by hand |
-| Safari, on iPhone | not tested yet |
+| Safari, on iPhone | opens and looks right, I haven't tried every button |
 | No WebGL2 (Tor Browser, Mullvad Browser) | plain text |
 
 On your own site you can style that plain text with `.glass-type-plain`.
