@@ -134,8 +134,8 @@ On your own site you can style that plain text with `.glass-type-plain`.
 ## Running it yourself
 
 ```
-git clone https://github.com/Fateh01/glass-type.git
-cd glass-type
+git clone https://github.com/Fateh01/glass-live.git
+cd glass-live
 npx serve
 ```
 
