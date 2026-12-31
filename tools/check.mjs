@@ -143,6 +143,15 @@ await p.route('**/silk.webp',r=>r.abort());await p.reload();await settled(p);awa
 const pic=()=>p.evaluate(()=>{const r=Glass.report();return r.pic[0]<r.pic[1]?'tall':'wide';});let o='';for(const k of['photo','silk','velvet','threads','blocks']){await p.click(`.sw[data-k=${k}]`);await p.waitForTimeout(400);await settled(p);if((await g(p)).back!==k||await pic()!=='tall')o+=' '+k;}ok('upright phone: tall photos',!o&&!p.er.length&&got.every(x=>/-tall/.test(x)),o+' '+got.join(' '));
 await p.setViewportSize({width:844,height:390});await p.waitForTimeout(700);await settled(p);ok('turned on its side: the wide one',await pic()==='wide');await p.setViewportSize({width:390,height:750});await p.waitForTimeout(700);await settled(p);ok('and back',await pic()==='tall');
 await p.click('#make');await p.waitForTimeout(700);await settled(p);ok('a wide cover on a phone uses the wide photo',await pic()==='wide');await p.click('#make');await p.waitForTimeout(700);await settled(p);ok('and the tall one again after',await pic()==='tall'&&!p.er.length,p.er[0]);await p.close();}
+// ── iPhones ──
+// What Safari does on an iPhone, played out in Chrome: 30 frames a second in Low
+// Power Mode, on an even clock, and standing still while it prepares a program.
+{const phone={viewport:{width:200,height:360},hasTouch:true,isMobile:true},fake=o=>{window.turn=[];window.fz=[];window.asks=0;let last=0;const R=()=>o.late&&performance.now()<o.late?16.7:o.gap;
+window.requestAnimationFrame=f=>{const at=Math.max(performance.now()+1,last+R());const go=()=>{const n=performance.now();if(n<at-1.5)return setTimeout(go,Math.max(0,at-n-1));last=at>n-8?at:n;const y=window.Glass?Glass.view.yaw:0;f(last);if(window.Glass&&Glass.view.yaw!==y)turn.push([n,Glass.report().scale,asks]);};return setTimeout(go,Math.max(0,at-performance.now()-1));};
+const P=WebGL2RenderingContext.prototype,S=P.shaderSource,A=P.attachShader,G=P.getProgramParameter,C=P.clientWaitSync;P.shaderSource=function(s,t){if(/define FULL/.test(t))s.heavy=1;return S.call(this,s,t);};P.attachShader=function(q,s){if(s.heavy)q.heavy=1;return A.call(this,q,s);};
+P.getProgramParameter=function(q,k){if(q.heavy&&!q.done){q.done=1;fz.push(performance.now());const t=performance.now();while(performance.now()-t<250);}return G.call(this,q,k);};P.clientWaitSync=function(...a){asks++;return C.apply(this,a);};};
+const run=async a=>{p=await open('',phone,[fake,a]);await p.waitForFunction(()=>turn.length>20&&performance.now()-turn[turn.length-1][0]>400,null,{timeout:60000});return p.evaluate(()=>({low:Math.min(...turn.map(x=>x[1])),end:turn[turn.length-1][1],n:turn.length,asks:turn[turn.length-1][2]-turn[0][2],froze:fz.map(x=>x<turn[0][0]?'before':'after'),capped:!!Glass.report().capped}));};
+r=await run({gap:16.7});ok('the heavy program is ready before the turn',r.froze.length===1&&r.froze[0]==='before',r.froze.join());await p.close();}
 // ── no chips in the glass ──
 // Light that leaves sideways used to find a lamp and light up a few dots in tight
 // corners. On black, with the reflections off, nothing at all may be bright.

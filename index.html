@@ -972,6 +972,21 @@ function rest(sh) {
   });
 }
 
+// Gets the program for the finished picture ready while the word stands still
+// before its opening turn, and draws one dot with everything a turn needs. Safari says it can prepare
+// programs in the background, but it can't, the page stands still while it does.
+// That used to happen right after the turn, when you grab the word.
+var warm = 0, warmFrom = 0;
+function warmUp(sh) {
+  if (!warm) { warm = 1; warmFrom = performance.now(); prog('full', sh > 0); return; }
+  if (warm > 1 || !ready(prog('full', sh > 0))) return;
+  warm = 2; aim(); room(); gl.bindFramebuffer(gl.FRAMEBUFFER, stillFb); gl.viewport(0, 0, cv.width, cv.height); gl.enable(gl.SCISSOR_TEST); gl.scissor(cv.width >> 1, cv.height >> 1, 1, 1);
+  trace('full', cv.width, cv.height, 0, 0, 1, sh); mix(.5); trace('full', cv.width, cv.height, 0, 0, 1, sh);
+  // The chip also prepares itself for mixing two frames, the first time it has to.
+  gl.bindFramebuffer(gl.FRAMEBUFFER, moveFb); trace('fast', cv.width, cv.height, 0, 0, 0, sh);
+  gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
+  time(function () { warm = 3; mixing = 0; info.warmMs = Math.round(performance.now() - warmFrom); });
+}
 function frame(now) {
   raf = 0; /*site if (gone || !onScreen) return; site*/ if (shown) { shown = false; numbers(); }
   if (!shape || !(back.src || back.video) || !info.lights || gl.isContextLost()) return;
@@ -982,7 +997,8 @@ function frame(now) {
   if (intro >= 0) {
     // Opens flat, goes once all the way around on its own axis, and stops
     // exactly where it started. Slow at both ends, so it never jerks.
-    intro += Math.min(dt, 50) / 1000; var q = (intro - .5) / 3.4;
+    if (info.frames > 1 && warm < 3) warmUp(sh);
+    intro += Math.min(dt, 50) / 1000; if (warm < 3 && (!warmFrom || now - warmFrom < 2500)) intro = Math.min(intro, .45); var q = (intro - .5) / 3.4;
     if (q >= 1) { intro = -1; view.yaw = S.yaw; hint(); } else if (q > 0) view.yaw = S.yaw + 360 * q * q * q * (q * (q * 6 - 15) + 10);
     if (q > 0) { lastMove = changed = now; dirty = true; }
   } else if (S.turn && !held) { view.t += Math.min(dt, 100) / 1000; view.yaw = S.yaw + Math.sin(view.t * .55) * 34; lastMove = changed = now; dirty = true; }
