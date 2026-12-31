@@ -151,7 +151,9 @@ window.requestAnimationFrame=f=>{const at=Math.max(performance.now()+1,last+R())
 const P=WebGL2RenderingContext.prototype,S=P.shaderSource,A=P.attachShader,G=P.getProgramParameter,C=P.clientWaitSync;P.shaderSource=function(s,t){if(/define FULL/.test(t))s.heavy=1;return S.call(this,s,t);};P.attachShader=function(q,s){if(s.heavy)q.heavy=1;return A.call(this,q,s);};
 P.getProgramParameter=function(q,k){if(q.heavy&&!q.done){q.done=1;fz.push(performance.now());const t=performance.now();while(performance.now()-t<250);}return G.call(this,q,k);};P.clientWaitSync=function(...a){asks++;return C.apply(this,a);};};
 const run=async a=>{p=await open('',phone,[fake,a]);await p.waitForFunction(()=>turn.length>20&&performance.now()-turn[turn.length-1][0]>400,null,{timeout:60000});return p.evaluate(()=>({low:Math.min(...turn.map(x=>x[1])),end:turn[turn.length-1][1],n:turn.length,asks:turn[turn.length-1][2]-turn[0][2],froze:fz.map(x=>x<turn[0][0]?'before':'after'),capped:!!Glass.report().capped}));};
-r=await run({gap:16.7});ok('the heavy program is ready before the turn',r.froze.length===1&&r.froze[0]==='before',r.froze.join());await p.close();}
+r=await run({gap:33.4});ok('low power mode: keeps its dots',r.capped&&r.low>=.8&&!p.er.length,JSON.stringify(r)+(p.er[0]||''));await p.close();
+r=await run({gap:33.4,late:2500});ok('low power mode switched on halfway: gets them back',r.capped&&r.end>=.8,JSON.stringify(r));await p.close();
+r=await run({gap:16.7});ok('60 a second: no low power mode',!r.capped&&r.end>=.8,JSON.stringify(r));ok('the heavy program is ready before the turn',r.froze.length===1&&r.froze[0]==='before',r.froze.join());await p.close();}
 // ── no chips in the glass ──
 // Light that leaves sideways used to find a lamp and light up a few dots in tight
 // corners. On black, with the reflections off, nothing at all may be bright.

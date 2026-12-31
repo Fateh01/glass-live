@@ -111,7 +111,8 @@ put the glass over a whole phone screen with nothing on it, expect the middle
 column.
 
 This is run `2026-12-29-296baudf`. Since then, phones held upright get a tall
-version of the photo. The glass itself didn't change.
+version of the photo, and I took out a few stops around the opening turn. This
+test doesn't measure those, the word is already turning when it starts.
 
 The first visit costs more. On that phone the page freezes for about a quarter
 of a second while it loads.
@@ -156,6 +157,10 @@ you opened by double clicking. No Node? `python3 -m http.server` works too.
 
 **I can't see the word.** Clear glass over plain black looks black. Pick a
 picture with something going on behind the letters.
+
+**It's not smooth on my iPhone.** Check if the battery is yellow. In Low Power
+Mode Safari only gives a page 30 frames a second, and I can't change that. The
+glass stays sharp, but it won't turn as smoothly.
 
 **It's plain text.** The browser has WebGL2 switched off.
 
