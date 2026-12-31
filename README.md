@@ -111,8 +111,8 @@ put the glass over a whole phone screen with nothing on it, expect the middle
 column.
 
 This is run `2026-12-29-296baudf`. Since then, phones held upright get a tall
-version of the photo, and I took out a few stops around the opening turn. This
-test doesn't measure those, the word is already turning when it starts.
+version of the photo, and the page gets ready in a different order before the
+opening turn. This test doesn't measure that part.
 
 The first visit costs more. On that phone the page freezes for about a quarter
 of a second while it loads.
@@ -127,7 +127,8 @@ When nothing moves, it doesn't draw at all.
 | Chrome, on Mac and Android | works |
 | Safari, on Mac | works |
 | Firefox | passes a short automatic test, I haven't used it by hand |
-| Safari, on iPhone | opens and looks right, I haven't tried every button |
+| Safari, on iPhone | works, my iPhone 14 Plus keeps 60 frames a second |
+| Safari in Lockdown Mode | doesn't run, that switches WebGL off |
 | No WebGL2 (Tor Browser, Mullvad Browser) | plain text |
 
 On your own site you can style that plain text with `.glass-type-plain`.
